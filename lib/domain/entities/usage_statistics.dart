@@ -1,0 +1,301 @@
+import 'package:equatable/equatable.dart';
+
+/// Aggregate usage statistics
+class UsageStatistics extends Equatable {
+  /// Total recording time
+  final Duration totalRecordingTime;
+  
+  /// Total number of sessions
+  final int totalSessions;
+  
+  /// Total number of blocks created
+  final int totalBlocks;
+  
+  /// Total words transcribed
+  final int totalWords;
+  
+  /// Total characters transcribed
+  final int totalCharacters;
+  
+  /// Total tokens used (all providers)
+  final int totalTokens;
+  
+  /// Tokens used by Azure OpenAI
+  final int azureTokens;
+  
+  /// Tokens used by Google Gemini
+  final int geminiTokens;
+  
+  /// Total estimated cost (USD)
+  final double totalEstimatedCost;
+  
+  /// Azure estimated cost (USD)
+  final double azureEstimatedCost;
+  
+  /// Gemini estimated cost (USD)
+  final double geminiEstimatedCost;
+  
+  /// Statistics by day for trends
+  final List<DailyStatistics> dailyStats;
+  
+  /// Statistics by week
+  final List<WeeklyStatistics> weeklyStats;
+  
+  /// Statistics by month
+  final List<MonthlyStatistics> monthlyStats;
+  
+  /// Most used rewrite mode
+  final String? mostUsedMode;
+  
+  /// Average tokens per minute of speech
+  final double averageTokensPerMinute;
+  
+  /// Average words per session
+  final double averageWordsPerSession;
+  
+  const UsageStatistics({
+    this.totalRecordingTime = Duration.zero,
+    this.totalSessions = 0,
+    this.totalBlocks = 0,
+    this.totalWords = 0,
+    this.totalCharacters = 0,
+    this.totalTokens = 0,
+    this.azureTokens = 0,
+    this.geminiTokens = 0,
+    this.totalEstimatedCost = 0.0,
+    this.azureEstimatedCost = 0.0,
+    this.geminiEstimatedCost = 0.0,
+    this.dailyStats = const [],
+    this.weeklyStats = const [],
+    this.monthlyStats = const [],
+    this.mostUsedMode,
+    this.averageTokensPerMinute = 0.0,
+    this.averageWordsPerSession = 0.0,
+  });
+  
+  /// Formatted total recording time
+  String get formattedTotalTime {
+    final hours = totalRecordingTime.inHours;
+    final minutes = totalRecordingTime.inMinutes.remainder(60);
+    
+    if (hours > 0) {
+      return '${hours}h ${minutes}m';
+    }
+    return '${minutes}m';
+  }
+  
+  /// Formatted total cost
+  String get formattedTotalCost => '\$${totalEstimatedCost.toStringAsFixed(2)}';
+  
+  /// Empty statistics factory
+  factory UsageStatistics.empty() => const UsageStatistics();
+  
+  /// Record a token usage event
+  UsageStatistics recordUsage(TokenUsageEvent event) {
+    final newTokens = event.totalTokens;
+    return UsageStatistics(
+      totalRecordingTime: totalRecordingTime,
+      totalSessions: totalSessions,
+      totalBlocks: totalBlocks,
+      totalWords: totalWords,
+      totalCharacters: totalCharacters,
+      totalTokens: totalTokens + newTokens,
+      azureTokens: event.provider == 'azure' 
+          ? azureTokens + newTokens 
+          : azureTokens,
+      geminiTokens: event.provider == 'gemini' 
+          ? geminiTokens + newTokens 
+          : geminiTokens,
+      totalEstimatedCost: totalEstimatedCost + event.estimatedCost,
+      azureEstimatedCost: event.provider == 'azure' 
+          ? azureEstimatedCost + event.estimatedCost 
+          : azureEstimatedCost,
+      geminiEstimatedCost: event.provider == 'gemini' 
+          ? geminiEstimatedCost + event.estimatedCost 
+          : geminiEstimatedCost,
+      dailyStats: dailyStats,
+      weeklyStats: weeklyStats,
+      monthlyStats: monthlyStats,
+      mostUsedMode: mostUsedMode,
+      averageTokensPerMinute: averageTokensPerMinute,
+      averageWordsPerSession: averageWordsPerSession,
+    );
+  }
+  
+  /// JSON serialization
+  Map<String, dynamic> toJson() => {
+    'totalRecordingTimeMs': totalRecordingTime.inMilliseconds,
+    'totalSessions': totalSessions,
+    'totalBlocks': totalBlocks,
+    'totalWords': totalWords,
+    'totalCharacters': totalCharacters,
+    'totalTokens': totalTokens,
+    'azureTokens': azureTokens,
+    'geminiTokens': geminiTokens,
+    'totalEstimatedCost': totalEstimatedCost,
+    'azureEstimatedCost': azureEstimatedCost,
+    'geminiEstimatedCost': geminiEstimatedCost,
+    'dailyStats': dailyStats.map((d) => ({
+        'date': d.date.toIso8601String(),
+        'sessions': d.sessions,
+        'tokens': d.tokens,
+        'recordingTimeMs': d.recordingTime.inMilliseconds,
+        'words': d.words,
+        'cost': d.cost,
+      })).toList(),
+    'mostUsedMode': mostUsedMode,
+    'averageTokensPerMinute': averageTokensPerMinute,
+    'averageWordsPerSession': averageWordsPerSession,
+  };
+  
+  /// JSON deserialization
+  factory UsageStatistics.fromJson(Map<String, dynamic> json) {
+    return UsageStatistics(
+      totalRecordingTime: Duration(milliseconds: json['totalRecordingTimeMs'] as int? ?? 0),
+      totalSessions: json['totalSessions'] as int? ?? 0,
+      totalBlocks: json['totalBlocks'] as int? ?? 0,
+      totalWords: json['totalWords'] as int? ?? 0,
+      totalCharacters: json['totalCharacters'] as int? ?? 0,
+      totalTokens: json['totalTokens'] as int? ?? 0,
+      azureTokens: json['azureTokens'] as int? ?? 0,
+      geminiTokens: json['geminiTokens'] as int? ?? 0,
+      totalEstimatedCost: json['totalEstimatedCost'] as double? ?? 0.0,
+      azureEstimatedCost: json['azureEstimatedCost'] as double? ?? 0.0,
+      geminiEstimatedCost: json['geminiEstimatedCost'] as double? ?? 0.0,
+      dailyStats: ((json['dailyStats'] as List?) ?? []).map((d) {
+        final map = d as Map<String, dynamic>;
+        return DailyStatistics(
+          date: DateTime.parse(map['date'] as String),
+          sessions: map['sessions'] as int? ?? 0,
+          tokens: map['tokens'] as int? ?? 0,
+          recordingTime: Duration(milliseconds: map['recordingTimeMs'] as int? ?? 0),
+          words: map['words'] as int? ?? 0,
+          cost: map['cost'] as double? ?? 0.0,
+        );
+      }).toList(),
+      mostUsedMode: json['mostUsedMode'] as String?,
+      averageTokensPerMinute: json['averageTokensPerMinute'] as double? ?? 0.0,
+      averageWordsPerSession: json['averageWordsPerSession'] as double? ?? 0.0,
+    );
+  }
+  
+  @override
+  List<Object?> get props => [
+    totalRecordingTime, totalSessions, totalBlocks, totalWords,
+    totalCharacters, totalTokens, azureTokens, geminiTokens,
+    totalEstimatedCost, azureEstimatedCost, geminiEstimatedCost,
+    dailyStats, weeklyStats, monthlyStats, mostUsedMode,
+    averageTokensPerMinute, averageWordsPerSession,
+  ];
+}
+
+/// Daily statistics
+class DailyStatistics extends Equatable {
+  final DateTime date;
+  final int sessions;
+  final int tokens;
+  final Duration recordingTime;
+  final int words;
+  final double cost;
+  
+  const DailyStatistics({
+    required this.date,
+    this.sessions = 0,
+    this.tokens = 0,
+    this.recordingTime = Duration.zero,
+    this.words = 0,
+    this.cost = 0.0,
+  });
+  
+  @override
+  List<Object?> get props => [date, sessions, tokens, recordingTime, words, cost];
+}
+
+/// Weekly statistics
+class WeeklyStatistics extends Equatable {
+  final DateTime weekStart;
+  final int sessions;
+  final int tokens;
+  final Duration recordingTime;
+  final int words;
+  final double cost;
+  
+  const WeeklyStatistics({
+    required this.weekStart,
+    this.sessions = 0,
+    this.tokens = 0,
+    this.recordingTime = Duration.zero,
+    this.words = 0,
+    this.cost = 0.0,
+  });
+  
+  @override
+  List<Object?> get props => [weekStart, sessions, tokens, recordingTime, words, cost];
+}
+
+/// Monthly statistics
+class MonthlyStatistics extends Equatable {
+  final int year;
+  final int month;
+  final int sessions;
+  final int tokens;
+  final Duration recordingTime;
+  final int words;
+  final double cost;
+  
+  const MonthlyStatistics({
+    required this.year,
+    required this.month,
+    this.sessions = 0,
+    this.tokens = 0,
+    this.recordingTime = Duration.zero,
+    this.words = 0,
+    this.cost = 0.0,
+  });
+  
+  String get monthName {
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+    ];
+    return months[month - 1];
+  }
+  
+  @override
+  List<Object?> get props => [year, month, sessions, tokens, recordingTime, words, cost];
+}
+
+/// Token usage event for tracking
+class TokenUsageEvent extends Equatable {
+  final String id;
+  final String sessionId;
+  final String? blockId;
+  final String provider;
+  final String model;
+  final String operation;
+  final int inputTokens;
+  final int outputTokens;
+  final double estimatedCost;
+  final DateTime timestamp;
+  
+  const TokenUsageEvent({
+    required this.id,
+    required this.sessionId,
+    this.blockId,
+    required this.provider,
+    required this.model,
+    required this.operation,
+    required this.inputTokens,
+    required this.outputTokens,
+    required this.estimatedCost,
+    required this.timestamp,
+  });
+  
+  int get totalTokens => inputTokens + outputTokens;
+  
+  @override
+  List<Object?> get props => [
+    id, sessionId, blockId, provider, model, operation,
+    inputTokens, outputTokens, estimatedCost, timestamp,
+  ];
+}
