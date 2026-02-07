@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
+import 'dart:io';
 import 'core/constants/app_theme.dart';
 import 'domain/entities/app_settings.dart';
 import 'providers/settings_provider.dart';
+import 'providers/session_providers.dart';
+import 'providers/service_providers.dart';
+import 'data/storage/local_storage_service.dart';
 import 'ui/navigation/app_navigation.dart';
 
 void main() async {
@@ -18,11 +23,70 @@ void main() async {
   // Enable edge-to-edge
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   
+  // Initialize storage folders
+  await _initializeStorageFolders();
+
+  // Initialize local storage and load persisted state
+  final storageService = LocalStorageService();
+  await storageService.init();
+  final initialSettings = await storageService.getSettings();
+  final initialSessions = await storageService.getAllSessions();
+  
   runApp(
-    const ProviderScope(
-      child: HiraganaApp(),
+    ProviderScope(
+      overrides: [
+        localStorageProvider.overrideWithValue(storageService),
+        settingsProvider.overrideWith(() => SettingsNotifier(initialSettings, storageService)),
+        sessionsListProvider.overrideWith(() => SessionsListNotifier(initialSessions, storageService)),
+      ],
+      child: const HiraganaApp(),
     ),
   );
+}
+
+/// Initialize storage folders for recordings and transcripts
+Future<void> _initializeStorageFolders() async {
+  try {
+    Directory? directory;
+    if (Platform.isAndroid) {
+      directory = await getExternalStorageDirectory();
+    } else {
+      directory = await getApplicationDocumentsDirectory();
+    }
+    
+    if (directory == null) return;
+    
+    // Create default path: main storage / Recordings / Hiragana
+    String basePath;
+    if (Platform.isAndroid) {
+      // On Android, navigate to the external storage root
+      final pathSegments = directory.path.split('/');
+      final storageIndex = pathSegments.indexWhere((s) => s == 'storage');
+      if (storageIndex != -1 && pathSegments.length > storageIndex + 2) {
+        final baseDir = pathSegments.sublist(0, storageIndex + 3).join('/');
+        basePath = '$baseDir/Recordings/Hiragana';
+      } else {
+        basePath = '${directory.path}/Recordings/Hiragana';
+      }
+    } else {
+      basePath = '${directory.path}/Recordings/Hiragana';
+    }
+    
+    // Create recordings subfolder
+    final recordingsDir = Directory('$basePath/recordings');
+    if (!await recordingsDir.exists()) {
+      await recordingsDir.create(recursive: true);
+    }
+    
+    // Create transcripts subfolder
+    final transcriptsDir = Directory('$basePath/transcripts');
+    if (!await transcriptsDir.exists()) {
+      await transcriptsDir.create(recursive: true);
+    }
+  } catch (e) {
+    // Log error but don't crash the app
+    debugPrint('Error initializing storage folders: $e');
+  }
 }
 
 /// Main application widget.

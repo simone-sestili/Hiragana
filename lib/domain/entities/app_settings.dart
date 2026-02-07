@@ -37,8 +37,14 @@ class AppSettings extends Equatable {
   /// Azure deployment name
   final String? azureDeploymentName;
   
+  /// Azure OpenAI API version
+  final String? azureApiVersion;
+  
   /// Google Gemini API key
   final String? geminiApiKey;
+  
+  /// Storage path for recordings and transcripts
+  final String? storagePath;
   
   /// Auto-simplify after transcription
   final bool autoSimplify;
@@ -64,7 +70,9 @@ class AppSettings extends Equatable {
     this.azureApiKey,
     this.azureEndpoint,
     this.azureDeploymentName,
+    this.azureApiVersion,
     this.geminiApiKey,
+    this.storagePath,
     this.autoSimplify = true,
     this.showRawTextByDefault = false,
     this.hapticFeedbackEnabled = true,
@@ -100,7 +108,9 @@ class AppSettings extends Equatable {
     'azureApiKey': azureApiKey,
     'azureEndpoint': azureEndpoint,
     'azureDeploymentName': azureDeploymentName,
+    'azureApiVersion': azureApiVersion,
     'geminiApiKey': geminiApiKey,
+    'storagePath': storagePath,
     'autoSimplify': autoSimplify,
     'showRawTextByDefault': showRawTextByDefault,
     'hapticFeedbackEnabled': hapticFeedbackEnabled,
@@ -125,7 +135,9 @@ class AppSettings extends Equatable {
       azureApiKey: json['azureApiKey'] as String?,
       azureEndpoint: json['azureEndpoint'] as String?,
       azureDeploymentName: json['azureDeploymentName'] as String?,
+      azureApiVersion: json['azureApiVersion'] as String?,
       geminiApiKey: json['geminiApiKey'] as String?,
+      storagePath: json['storagePath'] as String?,
       autoSimplify: json['autoSimplify'] as bool? ?? true,
       showRawTextByDefault: json['showRawTextByDefault'] as bool? ?? false,
       hapticFeedbackEnabled: json['hapticFeedbackEnabled'] as bool? ?? true,
@@ -143,7 +155,9 @@ class AppSettings extends Equatable {
     String? azureApiKey,
     String? azureEndpoint,
     String? azureDeploymentName,
+    String? azureApiVersion,
     String? geminiApiKey,
+    String? storagePath,
     bool? autoSimplify,
     bool? showRawTextByDefault,
     bool? hapticFeedbackEnabled,
@@ -159,7 +173,9 @@ class AppSettings extends Equatable {
       azureApiKey: azureApiKey ?? this.azureApiKey,
       azureEndpoint: azureEndpoint ?? this.azureEndpoint,
       azureDeploymentName: azureDeploymentName ?? this.azureDeploymentName,
+      azureApiVersion: azureApiVersion ?? this.azureApiVersion,
       geminiApiKey: geminiApiKey ?? this.geminiApiKey,
+      storagePath: storagePath ?? this.storagePath,
       autoSimplify: autoSimplify ?? this.autoSimplify,
       showRawTextByDefault: showRawTextByDefault ?? this.showRawTextByDefault,
       hapticFeedbackEnabled: hapticFeedbackEnabled ?? this.hapticFeedbackEnabled,
@@ -172,7 +188,7 @@ class AppSettings extends Equatable {
   List<Object?> get props => [
     themeMode, selectedProvider, simplificationStrength, languageCode,
     onboardingComplete, azureApiKey, azureEndpoint, azureDeploymentName,
-    geminiApiKey, autoSimplify, showRawTextByDefault,
+    azureApiVersion, geminiApiKey, storagePath, autoSimplify, showRawTextByDefault,
     hapticFeedbackEnabled, keepScreenAwake, highQualityAudio,
   ];
 }

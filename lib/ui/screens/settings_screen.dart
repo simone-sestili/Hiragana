@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
+import 'dart:io';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_typography.dart';
 import '../../domain/entities/app_settings.dart' show AppSettings, AppThemeMode;
@@ -38,6 +40,7 @@ class SettingsScreen extends ConsumerWidget {
           
           // Recording section
           _buildSectionHeader('Recording', theme),
+          _buildStoragePath(settings, ref, theme),
           _buildHighQualityAudioToggle(settings, ref),
           _buildKeepScreenAwakeToggle(settings, ref),
           
@@ -155,7 +158,7 @@ class SettingsScreen extends ConsumerWidget {
             children: [
               TextField(
                 decoration: const InputDecoration(
-                  labelText: 'API Key',
+                  labelText: 'Azure OpenAI API Key',
                   helperText: 'Your Azure OpenAI API key',
                 ),
                 obscureText: true,
@@ -166,7 +169,7 @@ class SettingsScreen extends ConsumerWidget {
               const SizedBox(height: 16),
               TextField(
                 decoration: const InputDecoration(
-                  labelText: 'Endpoint',
+                  labelText: 'Azure OpenAI Endpoint',
                   helperText: 'e.g., https://your-resource.openai.azure.com',
                 ),
                 onChanged: (value) {
@@ -176,11 +179,21 @@ class SettingsScreen extends ConsumerWidget {
               const SizedBox(height: 16),
               TextField(
                 decoration: const InputDecoration(
-                  labelText: 'Deployment Name',
+                  labelText: 'DeploymentOpenAI  Name',
                   helperText: 'Your model deployment name',
                 ),
                 onChanged: (value) {
                   ref.read(settingsProvider.notifier).updateAzureConfig(deploymentName: value);
+                },
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                decoration: const InputDecoration(
+                  labelText: 'OpenAI API Version',
+                  helperText: 'e.g., 2024-02-15-preview',
+                ),
+                onChanged: (value) {
+                  ref.read(settingsProvider.notifier).updateAzureConfig(apiVersion: value);
                 },
               ),
               const SizedBox(height: 16),
@@ -255,6 +268,74 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
   
+  Widget _buildStoragePath(AppSettings settings, WidgetRef ref, ThemeData theme) {
+    return ListTile(
+      leading: const Icon(Icons.folder_outlined),
+      title: const Text('Storage Location'),
+      subtitle: Text(
+        settings.storagePath ?? 'Using default location',
+        style: TextStyle(
+          fontSize: 12,
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+      ),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => _selectStoragePath(ref),
+    );
+  }
+  
+  Future<void> _selectStoragePath(WidgetRef ref) async {
+    try {
+      // Get default external storage path
+      Directory? directory;
+      if (Platform.isAndroid) {
+        directory = await getExternalStorageDirectory();
+      } else {
+        directory = await getApplicationDocumentsDirectory();
+      }
+      
+      if (directory == null) return;
+      
+      // Create default path: main storage / Recordings / Hiragana
+      String defaultPath;
+      if (Platform.isAndroid) {
+        // On Android, navigate to the external storage root
+        final pathSegments = directory.path.split('/');
+        final storageIndex = pathSegments.indexWhere((s) => s == 'storage');
+        if (storageIndex != -1 && pathSegments.length > storageIndex + 2) {
+          final basePath = pathSegments.sublist(0, storageIndex + 3).join('/');
+          defaultPath = '$basePath/Recordings/Hiragana';
+        } else {
+          defaultPath = '${directory.path}/Recordings/Hiragana';
+        }
+      } else {
+        defaultPath = '${directory.path}/Recordings/Hiragana';
+      }
+      
+      // For now, just use the default path
+      // In the future, you could show a folder picker dialog
+      ref.read(settingsProvider.notifier).updateStoragePath(defaultPath);
+      
+      if (!ref.context.mounted) return;
+      ScaffoldMessenger.of(ref.context).showSnackBar(
+        SnackBar(
+          content: Text('Storage location set to: $defaultPath'),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    } catch (e) {
+      if (!ref.context.mounted) return;
+      ScaffoldMessenger.of(ref.context).showSnackBar(
+        SnackBar(
+          content: Text('Error setting storage path: $e'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    }
+  }
+
   Widget _buildAutoSimplifyToggle(AppSettings settings, WidgetRef ref) {
     return SwitchListTile(
       secondary: const Icon(Icons.auto_fix_high),
