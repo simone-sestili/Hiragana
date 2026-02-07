@@ -1,0 +1,335 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/constants/app_colors.dart';
+import '../../core/constants/app_typography.dart';
+import '../../domain/entities/app_settings.dart' show AppSettings, AppThemeMode;
+import '../../domain/entities/llm_entities.dart' show LLMProvider;
+import '../../providers/settings_provider.dart';
+
+/// Settings screen for app configuration.
+class SettingsScreen extends ConsumerWidget {
+  const SettingsScreen({super.key});
+  
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settings = ref.watch(settingsProvider);
+    final theme = Theme.of(context);
+    
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Settings'),
+      ),
+      body: ListView(
+        children: [
+          // Appearance section
+          _buildSectionHeader('Appearance', theme),
+          _buildThemeSelector(settings, ref, theme),
+          
+          // AI Providers section
+          _buildSectionHeader('AI Providers', theme),
+          _buildProviderSelector(settings, ref, theme),
+          _buildAzureSettings(settings, ref, theme),
+          _buildGeminiSettings(settings, ref, theme),
+          
+          // Processing section
+          _buildSectionHeader('Processing', theme),
+          _buildSimplificationStrength(settings, ref, theme),
+          _buildAutoSimplifyToggle(settings, ref),
+          
+          // Recording section
+          _buildSectionHeader('Recording', theme),
+          _buildHighQualityAudioToggle(settings, ref),
+          _buildKeepScreenAwakeToggle(settings, ref),
+          
+          // Feedback section
+          _buildSectionHeader('Feedback', theme),
+          _buildHapticFeedbackToggle(settings, ref),
+          
+          // About section
+          _buildSectionHeader('About', theme),
+          _buildAboutTile(theme),
+          _buildPrivacyTile(theme),
+          _buildVersionTile(theme),
+          
+          const SizedBox(height: 32),
+        ],
+      ),
+    );
+  }
+  
+  Widget _buildSectionHeader(String title, ThemeData theme) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
+      child: Text(
+        title.toUpperCase(),
+        style: AppTypography.labelSmall.copyWith(
+          color: AppColors.primaryLight,
+          letterSpacing: 1.2,
+        ),
+      ),
+    );
+  }
+  
+  Widget _buildThemeSelector(AppSettings settings, WidgetRef ref, ThemeData theme) {
+    return ListTile(
+      leading: const Icon(Icons.palette_outlined),
+      title: const Text('Theme'),
+      subtitle: Text(settings.themeMode.displayName),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => _showThemeDialog(ref, settings.themeMode),
+    );
+  }
+  
+  void _showThemeDialog(WidgetRef ref, AppThemeMode currentMode) {
+    showDialog(
+      context: ref.context,
+      builder: (context) => AlertDialog(
+        title: const Text('Select Theme'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: AppThemeMode.values.map((mode) => RadioListTile<AppThemeMode>(
+            title: Text(mode.displayName),
+            value: mode,
+            groupValue: currentMode,
+            onChanged: (value) {
+              if (value != null) {
+                ref.read(settingsProvider.notifier).updateTheme(value);
+                Navigator.pop(context);
+              }
+            },
+          )).toList(),
+        ),
+      ),
+    );
+  }
+  
+  Widget _buildProviderSelector(AppSettings settings, WidgetRef ref, ThemeData theme) {
+    return ListTile(
+      leading: const Icon(Icons.smart_toy_outlined),
+      title: const Text('Default AI Provider'),
+      subtitle: Text(
+        LLMProvider.fromKey(settings.selectedProvider).displayName,
+      ),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => _showProviderDialog(ref, settings.selectedProvider),
+    );
+  }
+  
+  void _showProviderDialog(WidgetRef ref, String currentProvider) {
+    showDialog(
+      context: ref.context,
+      builder: (context) => AlertDialog(
+        title: const Text('Select Provider'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: LLMProvider.values.map((provider) => RadioListTile<String>(
+            title: Text(provider.displayName),
+            value: provider.key,
+            groupValue: currentProvider,
+            onChanged: (value) {
+              if (value != null) {
+                ref.read(settingsProvider.notifier).updateProvider(value);
+                Navigator.pop(context);
+              }
+            },
+          )).toList(),
+        ),
+      ),
+    );
+  }
+  
+  Widget _buildAzureSettings(AppSettings settings, WidgetRef ref, ThemeData theme) {
+    return ExpansionTile(
+      leading: const Icon(Icons.cloud_outlined),
+      title: const Text('Azure OpenAI'),
+      subtitle: Text(
+        settings.isAzureConfigured ? 'Configured' : 'Not configured',
+        style: TextStyle(
+          color: settings.isAzureConfigured ? AppColors.success : AppColors.warning,
+        ),
+      ),
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Column(
+            children: [
+              TextField(
+                decoration: const InputDecoration(
+                  labelText: 'API Key',
+                  helperText: 'Your Azure OpenAI API key',
+                ),
+                obscureText: true,
+                onChanged: (value) {
+                  ref.read(settingsProvider.notifier).updateAzureConfig(apiKey: value);
+                },
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                decoration: const InputDecoration(
+                  labelText: 'Endpoint',
+                  helperText: 'e.g., https://your-resource.openai.azure.com',
+                ),
+                onChanged: (value) {
+                  ref.read(settingsProvider.notifier).updateAzureConfig(endpoint: value);
+                },
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                decoration: const InputDecoration(
+                  labelText: 'Deployment Name',
+                  helperText: 'Your model deployment name',
+                ),
+                onChanged: (value) {
+                  ref.read(settingsProvider.notifier).updateAzureConfig(deploymentName: value);
+                },
+              ),
+              const SizedBox(height: 16),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+  
+  Widget _buildGeminiSettings(AppSettings settings, WidgetRef ref, ThemeData theme) {
+    return ExpansionTile(
+      leading: const Icon(Icons.auto_awesome),
+      title: const Text('Google Gemini'),
+      subtitle: Text(
+        settings.isGeminiConfigured ? 'Configured' : 'Not configured',
+        style: TextStyle(
+          color: settings.isGeminiConfigured ? AppColors.success : AppColors.warning,
+        ),
+      ),
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Column(
+            children: [
+              TextField(
+                decoration: const InputDecoration(
+                  labelText: 'API Key',
+                  helperText: 'Your Google AI Studio API key',
+                ),
+                obscureText: true,
+                onChanged: (value) {
+                  ref.read(settingsProvider.notifier).updateGeminiConfig(apiKey: value);
+                },
+              ),
+              const SizedBox(height: 16),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+  
+  Widget _buildSimplificationStrength(AppSettings settings, WidgetRef ref, ThemeData theme) {
+    return ListTile(
+      leading: const Icon(Icons.tune),
+      title: const Text('Simplification Strength'),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SizedBox(height: 8),
+          Slider(
+            value: settings.simplificationStrength.level.toDouble(),
+            min: 1,
+            max: 3,
+            divisions: 2,
+            label: settings.simplificationStrength.displayName,
+            onChanged: (value) {
+              ref.read(settingsProvider.notifier).updateSimplificationStrength(value.toInt());
+            },
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('Light', style: AppTypography.labelSmall),
+              Text('Moderate', style: AppTypography.labelSmall),
+              Text('Strong', style: AppTypography.labelSmall),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+  
+  Widget _buildAutoSimplifyToggle(AppSettings settings, WidgetRef ref) {
+    return SwitchListTile(
+      secondary: const Icon(Icons.auto_fix_high),
+      title: const Text('Auto-simplify'),
+      subtitle: const Text('Automatically simplify after transcription'),
+      value: settings.autoSimplify,
+      onChanged: (value) {
+        ref.read(settingsProvider.notifier).updateAutoSimplify(value);
+      },
+    );
+  }
+  
+  Widget _buildHighQualityAudioToggle(AppSettings settings, WidgetRef ref) {
+    return SwitchListTile(
+      secondary: const Icon(Icons.high_quality),
+      title: const Text('High Quality Audio'),
+      subtitle: const Text('Better transcription, larger files'),
+      value: settings.highQualityAudio,
+      onChanged: (value) {
+        ref.read(settingsProvider.notifier).updateHighQualityAudio(value);
+      },
+    );
+  }
+  
+  Widget _buildKeepScreenAwakeToggle(AppSettings settings, WidgetRef ref) {
+    return SwitchListTile(
+      secondary: const Icon(Icons.screen_lock_portrait),
+      title: const Text('Keep Screen Awake'),
+      subtitle: const Text('Prevent screen timeout during recording'),
+      value: settings.keepScreenAwake,
+      onChanged: (value) {
+        ref.read(settingsProvider.notifier).updateKeepScreenAwake(value);
+      },
+    );
+  }
+  
+  Widget _buildHapticFeedbackToggle(AppSettings settings, WidgetRef ref) {
+    return SwitchListTile(
+      secondary: const Icon(Icons.vibration),
+      title: const Text('Haptic Feedback'),
+      subtitle: const Text('Vibrate on button presses'),
+      value: settings.hapticFeedbackEnabled,
+      onChanged: (value) {
+        ref.read(settingsProvider.notifier).updateHapticFeedback(value);
+      },
+    );
+  }
+  
+  Widget _buildAboutTile(ThemeData theme) {
+    return ListTile(
+      leading: const Icon(Icons.info_outline),
+      title: const Text('About Hiragana'),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () {
+        // Show about dialog
+      },
+    );
+  }
+  
+  Widget _buildPrivacyTile(ThemeData theme) {
+    return ListTile(
+      leading: const Icon(Icons.privacy_tip_outlined),
+      title: const Text('Privacy Policy'),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () {
+        // Show privacy policy
+      },
+    );
+  }
+  
+  Widget _buildVersionTile(ThemeData theme) {
+    return const ListTile(
+      leading: Icon(Icons.code),
+      title: Text('Version'),
+      subtitle: Text('1.0.0'),
+    );
+  }
+}

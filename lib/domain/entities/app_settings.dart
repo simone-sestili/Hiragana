@@ -1,0 +1,178 @@
+import 'package:equatable/equatable.dart';
+import 'package:hiragana/domain/entities/llm_entities.dart';
+
+/// Theme mode options
+enum AppThemeMode {
+  system('System'),
+  dark('Dark'),
+  light('Light');
+  
+  final String displayName;
+  const AppThemeMode(this.displayName);
+}
+
+/// Application settings
+class AppSettings extends Equatable {
+  /// Current theme mode
+  final AppThemeMode themeMode;
+  
+  /// Selected AI provider key
+  final String selectedProvider;
+  
+  /// Simplification strength (1-3)
+  final SimplificationStrength simplificationStrength;
+  
+  /// Preferred language code for transcription
+  final String languageCode;
+  
+  /// Whether onboarding has been completed
+  final bool onboardingComplete;
+  
+  /// Azure OpenAI API key
+  final String? azureApiKey;
+  
+  /// Azure OpenAI endpoint
+  final String? azureEndpoint;
+  
+  /// Azure deployment name
+  final String? azureDeploymentName;
+  
+  /// Google Gemini API key
+  final String? geminiApiKey;
+  
+  /// Auto-simplify after transcription
+  final bool autoSimplify;
+  
+  /// Show raw text by default in block editor
+  final bool showRawTextByDefault;
+  
+  /// Enable haptic feedback
+  final bool hapticFeedbackEnabled;
+  
+  /// Keep screen awake during recording
+  final bool keepScreenAwake;
+  
+  /// High quality audio recording
+  final bool highQualityAudio;
+  
+  const AppSettings({
+    this.themeMode = AppThemeMode.dark,
+    this.selectedProvider = 'azure',
+    this.simplificationStrength = SimplificationStrength.moderate,
+    this.languageCode = 'en',
+    this.onboardingComplete = false,
+    this.azureApiKey,
+    this.azureEndpoint,
+    this.azureDeploymentName,
+    this.geminiApiKey,
+    this.autoSimplify = true,
+    this.showRawTextByDefault = false,
+    this.hapticFeedbackEnabled = true,
+    this.keepScreenAwake = true,
+    this.highQualityAudio = true,
+  });
+  
+  /// Default settings factory
+  factory AppSettings.defaults() => const AppSettings();
+  
+  /// Whether Azure is properly configured
+  bool get isAzureConfigured => 
+      azureApiKey != null && 
+      azureApiKey!.isNotEmpty &&
+      azureEndpoint != null &&
+      azureEndpoint!.isNotEmpty;
+  
+  /// Whether Gemini is properly configured
+  bool get isGeminiConfigured => 
+      geminiApiKey != null && 
+      geminiApiKey!.isNotEmpty;
+  
+  /// Whether any provider is configured
+  bool get hasConfiguredProvider => isAzureConfigured || isGeminiConfigured;
+  
+  /// JSON serialization
+  Map<String, dynamic> toJson() => {
+    'themeMode': themeMode.name,
+    'selectedProvider': selectedProvider,
+    'simplificationStrength': simplificationStrength.level,
+    'languageCode': languageCode,
+    'onboardingComplete': onboardingComplete,
+    'azureApiKey': azureApiKey,
+    'azureEndpoint': azureEndpoint,
+    'azureDeploymentName': azureDeploymentName,
+    'geminiApiKey': geminiApiKey,
+    'autoSimplify': autoSimplify,
+    'showRawTextByDefault': showRawTextByDefault,
+    'hapticFeedbackEnabled': hapticFeedbackEnabled,
+    'keepScreenAwake': keepScreenAwake,
+    'highQualityAudio': highQualityAudio,
+  };
+  
+  /// JSON deserialization
+  factory AppSettings.fromJson(Map<String, dynamic> json) {
+    return AppSettings(
+      themeMode: AppThemeMode.values.firstWhere(
+        (e) => e.name == json['themeMode'],
+        orElse: () => AppThemeMode.dark,
+      ),
+      selectedProvider: json['selectedProvider'] as String? ?? 'azure',
+      simplificationStrength: SimplificationStrength.values.firstWhere(
+        (e) => e.level == (json['simplificationStrength'] as int? ?? 2),
+        orElse: () => SimplificationStrength.moderate,
+      ),
+      languageCode: json['languageCode'] as String? ?? 'en',
+      onboardingComplete: json['onboardingComplete'] as bool? ?? false,
+      azureApiKey: json['azureApiKey'] as String?,
+      azureEndpoint: json['azureEndpoint'] as String?,
+      azureDeploymentName: json['azureDeploymentName'] as String?,
+      geminiApiKey: json['geminiApiKey'] as String?,
+      autoSimplify: json['autoSimplify'] as bool? ?? true,
+      showRawTextByDefault: json['showRawTextByDefault'] as bool? ?? false,
+      hapticFeedbackEnabled: json['hapticFeedbackEnabled'] as bool? ?? true,
+      keepScreenAwake: json['keepScreenAwake'] as bool? ?? true,
+      highQualityAudio: json['highQualityAudio'] as bool? ?? true,
+    );
+  }
+  
+  AppSettings copyWith({
+    AppThemeMode? themeMode,
+    String? selectedProvider,
+    SimplificationStrength? simplificationStrength,
+    String? languageCode,
+    bool? onboardingComplete,
+    String? azureApiKey,
+    String? azureEndpoint,
+    String? azureDeploymentName,
+    String? geminiApiKey,
+    bool? autoSimplify,
+    bool? showRawTextByDefault,
+    bool? hapticFeedbackEnabled,
+    bool? keepScreenAwake,
+    bool? highQualityAudio,
+  }) {
+    return AppSettings(
+      themeMode: themeMode ?? this.themeMode,
+      selectedProvider: selectedProvider ?? this.selectedProvider,
+      simplificationStrength: simplificationStrength ?? this.simplificationStrength,
+      languageCode: languageCode ?? this.languageCode,
+      onboardingComplete: onboardingComplete ?? this.onboardingComplete,
+      azureApiKey: azureApiKey ?? this.azureApiKey,
+      azureEndpoint: azureEndpoint ?? this.azureEndpoint,
+      azureDeploymentName: azureDeploymentName ?? this.azureDeploymentName,
+      geminiApiKey: geminiApiKey ?? this.geminiApiKey,
+      autoSimplify: autoSimplify ?? this.autoSimplify,
+      showRawTextByDefault: showRawTextByDefault ?? this.showRawTextByDefault,
+      hapticFeedbackEnabled: hapticFeedbackEnabled ?? this.hapticFeedbackEnabled,
+      keepScreenAwake: keepScreenAwake ?? this.keepScreenAwake,
+      highQualityAudio: highQualityAudio ?? this.highQualityAudio,
+    );
+  }
+  
+  @override
+  List<Object?> get props => [
+    themeMode, selectedProvider, simplificationStrength, languageCode,
+    onboardingComplete, azureApiKey, azureEndpoint, azureDeploymentName,
+    geminiApiKey, autoSimplify, showRawTextByDefault,
+    hapticFeedbackEnabled, keepScreenAwake, highQualityAudio,
+  ];
+}
