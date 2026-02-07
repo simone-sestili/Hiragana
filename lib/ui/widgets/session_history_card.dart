@@ -7,6 +7,7 @@ import '../../domain/entities/transcription_session.dart';
 class SessionHistoryCard extends StatelessWidget {
   final TranscriptionSession session;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
   final VoidCallback? onDelete;
   final VoidCallback? onFavorite;
   
@@ -14,6 +15,7 @@ class SessionHistoryCard extends StatelessWidget {
     super.key,
     required this.session,
     this.onTap,
+    this.onLongPress,
     this.onDelete,
     this.onFavorite,
   });
@@ -45,6 +47,7 @@ class SessionHistoryCard extends StatelessWidget {
         margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         child: InkWell(
           onTap: onTap,
+          onLongPress: onLongPress,
           borderRadius: BorderRadius.circular(16),
           child: Padding(
             padding: const EdgeInsets.all(16),

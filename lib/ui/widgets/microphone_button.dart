@@ -127,7 +127,7 @@ class MicrophoneButton extends StatelessWidget {
   Widget _buildIcon() {
     final iconData = switch (state) {
       RecordButtonState.idle => Icons.mic_rounded,
-      RecordButtonState.recording => Icons.stop_rounded,
+      RecordButtonState.recording => Icons.pause_rounded,
       RecordButtonState.paused => Icons.play_arrow_rounded,
       RecordButtonState.processing => Icons.hourglass_top_rounded,
     };
