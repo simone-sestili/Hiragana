@@ -1,16 +1,38 @@
+import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_typography.dart';
 import '../../providers/session_providers.dart';
 import '../widgets/session_history_card.dart';
+import '../widgets/undo_toast.dart';
+import '../../domain/entities/transcription_session.dart';
 
 /// History screen showing all transcription sessions.
-class HistoryScreen extends ConsumerWidget {
+class HistoryScreen extends ConsumerStatefulWidget {
   const HistoryScreen({super.key});
   
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HistoryScreen> createState() => _HistoryScreenState();
+}
+
+class _HistoryScreenState extends ConsumerState<HistoryScreen> {
+  TranscriptionSession? _pendingDeleteSession;
+  Timer? _deleteTimer;
+  
+  @override
+  void dispose() {
+    _deleteTimer?.cancel();
+    // If there's a pending deletion when disposing, delete it immediately
+    if (_pendingDeleteSession != null) {
+      _performActualDeletion(_pendingDeleteSession!);
+    }
+    super.dispose();
+  }
+  
+  @override
+  Widget build(BuildContext context) {
     final sessions = ref.watch(sessionsListProvider);
     final theme = Theme.of(context);
     
@@ -79,9 +101,8 @@ class HistoryScreen extends ConsumerWidget {
             ref.read(currentSessionProvider.notifier).setSession(session);
             // Navigate to block editor
           },
-          onDelete: () {
-            _showDeleteConfirmation(context, ref, session.id);
-          },
+          onLongPress: () => _showOptionsBottomSheet(context, session),
+          onDelete: () => _deleteSession(session),
           onFavorite: () {
             ref.read(sessionsListProvider.notifier).toggleFavorite(session.id);
           },
@@ -90,29 +111,142 @@ class HistoryScreen extends ConsumerWidget {
     );
   }
   
-  void _showDeleteConfirmation(BuildContext context, WidgetRef ref, String sessionId) {
-    showDialog(
+  void _showOptionsBottomSheet(BuildContext context, TranscriptionSession session) {
+    showModalBottomSheet(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete Session'),
-        content: const Text(
-          'Are you sure you want to delete this session? This action cannot be undone.',
+      backgroundColor: Colors.transparent,
+      builder: (context) => Container(
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
+        child: SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 12),
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(height: 20),
+              ListTile(
+                leading: Icon(
+                  session.isFavorite ? Icons.favorite : Icons.favorite_border,
+                  color: AppColors.primaryLight,
+                ),
+                title: Text(session.isFavorite ? 'Remove from Favorites' : 'Add to Favorites'),
+                onTap: () {
+                  Navigator.pop(context);
+                  ref.read(sessionsListProvider.notifier).toggleFavorite(session.id);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.share, color: AppColors.info),
+                title: const Text('Share'),
+                onTap: () {
+                  Navigator.pop(context);
+                  // Implement share functionality
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.delete_outline, color: AppColors.error),
+                title: const Text('Delete'),
+                onTap: () {
+                  Navigator.pop(context);
+                  _deleteSession(session);
+                },
+              ),
+              const SizedBox(height: 12),
+            ],
           ),
-          TextButton(
-            onPressed: () {
-              ref.read(sessionsListProvider.notifier).removeSession(sessionId);
-              Navigator.pop(context);
-            },
-            style: TextButton.styleFrom(foregroundColor: AppColors.error),
-            child: const Text('Delete'),
-          ),
-        ],
+        ),
       ),
     );
   }
+  
+  void _deleteSession(TranscriptionSession session) {
+    // Cancel any previous pending deletion
+    _deleteTimer?.cancel();
+    if (_pendingDeleteSession != null) {
+      _performActualDeletion(_pendingDeleteSession!);
+    }
+    
+    // Remove from list immediately (visual feedback)
+    ref.read(sessionsListProvider.notifier).removeSession(session.id);
+    
+    // Store the session for potential undo
+    _pendingDeleteSession = session;
+    
+    // Show undo toast with circular countdown
+    UndoToast.show(
+      context,
+      message: 'Session deleted',
+      accentColor: AppColors.primaryLight,
+      onUndo: _undoDelete,
+      onDismiss: () {
+        // Timer will handle actual deletion
+      },
+    );
+    
+    // Start timer to delete files after 5 seconds
+    _deleteTimer = Timer(const Duration(seconds: 5), () {
+      if (_pendingDeleteSession != null) {
+        _performActualDeletion(_pendingDeleteSession!);
+        _pendingDeleteSession = null;
+      }
+    });
+  }
+  
+  void _undoDelete() {
+    // Cancel the deletion timer
+    _deleteTimer?.cancel();
+    
+    if (_pendingDeleteSession == null) return;
+    
+    // Restore the session to the list
+    ref.read(sessionsListProvider.notifier).addSession(_pendingDeleteSession!);
+    
+    // Clear pending deletion
+    _pendingDeleteSession = null;
+    
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Session restored'),
+          duration: const Duration(seconds: 2),
+          backgroundColor: AppColors.success,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+  
+  Future<void> _performActualDeletion(TranscriptionSession session) async {
+    try {
+      // Delete audio file if it exists
+      if (session.audioFilePath != null) {
+        final audioFile = File(session.audioFilePath!);
+        if (await audioFile.exists()) {
+          await audioFile.delete();
+        }
+      }
+      
+      // Delete transcript file if it exists
+      final transcriptPath = session.metadata?['transcriptPath'] as String?;
+      if (transcriptPath != null) {
+        final transcriptFile = File(transcriptPath);
+        if (await transcriptFile.exists()) {
+          await transcriptFile.delete();
+        }
+      }
+    } catch (e) {
+      // Silently fail - files might already be deleted
+    }
+  }
+
 }
