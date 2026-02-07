@@ -89,7 +89,7 @@ class StatisticsScreen extends ConsumerWidget {
       physics: const NeverScrollableScrollPhysics(),
       mainAxisSpacing: 12,
       crossAxisSpacing: 12,
-      childAspectRatio: 1.4,
+      childAspectRatio: 1.3,
       children: [
         StatCard(
           value: stats.formattedTotalTime,
@@ -179,10 +179,13 @@ class StatisticsScreen extends ConsumerWidget {
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
                 const SizedBox(width: 8),
-                Text(
-                  '${stats.averageTokensPerMinute.toStringAsFixed(1)} tokens/min',
-                  style: AppTypography.labelMedium.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                Flexible(
+                  child: Text(
+                    '${stats.averageTokensPerMinute.toStringAsFixed(1)} tokens/min',
+                    style: AppTypography.labelMedium.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ],

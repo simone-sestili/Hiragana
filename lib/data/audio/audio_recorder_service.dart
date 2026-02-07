@@ -23,6 +23,7 @@ class AudioRecorderServiceImpl implements AudioRecorderService {
   Timer? _amplitudeTimer;
   String? _currentRecordingPath;
   DateTime? _recordingStartTime;
+  DateTime? _pauseStartTime;
   Duration _pausedDuration = Duration.zero;
   
   @override
@@ -160,6 +161,7 @@ class AudioRecorderServiceImpl implements AudioRecorderService {
       }
       
       await _recorder.pause();
+      _pauseStartTime = DateTime.now();
       
       _updateState(_currentState.copyWith(
         state: RecordingState.paused,
@@ -182,6 +184,10 @@ class AudioRecorderServiceImpl implements AudioRecorderService {
       }
       
       await _recorder.resume();
+      if (_pauseStartTime != null) {
+        _pausedDuration += DateTime.now().difference(_pauseStartTime!);
+        _pauseStartTime = null;
+      }
       
       _updateState(_currentState.copyWith(
         state: RecordingState.recording,
@@ -231,6 +237,8 @@ class AudioRecorderServiceImpl implements AudioRecorderService {
       
       _currentRecordingPath = null;
       _recordingStartTime = null;
+      _pauseStartTime = null;
+      _pausedDuration = Duration.zero;
       
       return Success(recording);
     } catch (e) {
@@ -261,6 +269,8 @@ class AudioRecorderServiceImpl implements AudioRecorderService {
       
       _currentRecordingPath = null;
       _recordingStartTime = null;
+      _pauseStartTime = null;
+      _pausedDuration = Duration.zero;
       
       return const Success(null);
     } catch (e) {
