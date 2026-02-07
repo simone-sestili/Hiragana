@@ -1,18 +1,35 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../domain/entities/app_settings.dart';
 import '../domain/entities/llm_entities.dart'; // Import llm_entities.dart for SimplificationStrength enum
+import 'service_providers.dart';
+import '../data/storage/local_storage_service.dart';
 
 /// Settings state notifier for managing app settings
 class SettingsNotifier extends Notifier<AppSettings> {
+  SettingsNotifier([this._initialSettings, this._storageOverride]);
+
+  final AppSettings? _initialSettings;
+  final LocalStorageService? _storageOverride;
+  late final LocalStorageService _storage;
+
   @override
-  AppSettings build() => const AppSettings();
+  AppSettings build() {
+    _storage = _storageOverride ?? ref.read(localStorageProvider);
+    return _initialSettings ?? const AppSettings();
+  }
+
+  void _persist() {
+    _storage.saveSettings(state);
+  }
   
   void updateTheme(AppThemeMode mode) {
     state = state.copyWith(themeMode: mode);
+    _persist();
   }
   
   void updateProvider(String provider) {
     state = state.copyWith(selectedProvider: provider);
+    _persist();
   }
   
   // Modified to accept an int level and convert to SimplificationStrength
@@ -22,58 +39,77 @@ class SettingsNotifier extends Notifier<AppSettings> {
       orElse: () => SimplificationStrength.moderate, // Default if not found
     );
     state = state.copyWith(simplificationStrength: strength);
+    _persist();
   }
   
   void updateLanguage(String languageCode) {
     state = state.copyWith(languageCode: languageCode);
+    _persist();
   }
   
   void completeOnboarding() {
     state = state.copyWith(onboardingComplete: true);
+    _persist();
   }
   
   void updateAzureConfig({
     String? apiKey,
     String? endpoint,
     String? deploymentName,
+    String? apiVersion,
   }) {
     state = state.copyWith(
       azureApiKey: apiKey ?? state.azureApiKey,
       azureEndpoint: endpoint ?? state.azureEndpoint,
       azureDeploymentName: deploymentName ?? state.azureDeploymentName,
+      azureApiVersion: apiVersion ?? state.azureApiVersion,
     );
+    _persist();
   }
   
   void updateGeminiConfig({String? apiKey}) {
     state = state.copyWith(geminiApiKey: apiKey ?? state.geminiApiKey);
+    _persist();
   }
   
   void updateAutoSimplify(bool enabled) {
     state = state.copyWith(autoSimplify: enabled);
+    _persist();
   }
   
   void updateShowRawTextByDefault(bool enabled) {
     state = state.copyWith(showRawTextByDefault: enabled);
+    _persist();
   }
   
   void updateHapticFeedback(bool enabled) {
     state = state.copyWith(hapticFeedbackEnabled: enabled);
+    _persist();
   }
   
   void updateKeepScreenAwake(bool enabled) {
     state = state.copyWith(keepScreenAwake: enabled);
+    _persist();
   }
   
   void updateHighQualityAudio(bool enabled) {
     state = state.copyWith(highQualityAudio: enabled);
+    _persist();
+  }
+  
+  void updateStoragePath(String path) {
+    state = state.copyWith(storagePath: path);
+    _persist();
   }
   
   void loadSettings(AppSettings settings) {
     state = settings;
+    _persist();
   }
   
   void resetToDefaults() {
     state = const AppSettings();
+    _persist();
   }
 }
 
