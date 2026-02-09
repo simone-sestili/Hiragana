@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_typography.dart';
@@ -97,10 +98,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         final session = sessions[index];
         return SessionHistoryCard(
           session: session,
-          onTap: () {
-            ref.read(currentSessionProvider.notifier).setSession(session);
-            // Navigate to block editor
-          },
+          onTap: () => _showTranscriptionDialog(context, session),
           onLongPress: () => _showOptionsBottomSheet(context, session),
           onDelete: () => _deleteSession(session),
           onFavorite: () {
@@ -108,6 +106,141 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           },
         );
       },
+    );
+  }
+  
+  void _showTranscriptionDialog(BuildContext context, TranscriptionSession session) {
+    final transcription = session.rawTranscription;
+    
+    if (transcription == null || transcription.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No transcription available'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
+    
+    showDialog(
+      context: context,
+      builder: (context) => Dialog(
+        backgroundColor: Theme.of(context).colorScheme.surface,
+        child: Container(
+          constraints: const BoxConstraints(maxHeight: 600),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Header
+              Padding(
+                padding: const EdgeInsets.all(20),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            session.title,
+                            style: AppTypography.titleLarge.copyWith(
+                              color: Theme.of(context).colorScheme.onSurface,
+                              fontWeight: FontWeight.w600,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${transcription.length} characters',
+                            style: AppTypography.bodySmall.copyWith(
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1),
+              // Transcription content
+              Expanded(
+                child: Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.all(20),
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.2),
+                    ),
+                  ),
+                  child: SingleChildScrollView(
+                    child: SelectableText(
+                      transcription,
+                      style: AppTypography.bodyLarge.copyWith(
+                        color: Theme.of(context).colorScheme.onSurface,
+                        height: 1.6,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const Divider(height: 1),
+              // Copy button
+              Padding(
+                padding: const EdgeInsets.all(20),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: () {
+                      _copyTranscription(session);
+                      Navigator.pop(context);
+                    },
+                    icon: const Icon(Icons.copy),
+                    label: const Text('Copy Transcription'),
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      backgroundColor: AppColors.primaryLight,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+  
+  void _copyTranscription(TranscriptionSession session) {
+    final transcription = session.rawTranscription;
+    
+    if (transcription == null || transcription.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No transcription available'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
+    
+    Clipboard.setData(ClipboardData(text: transcription));
+    HapticFeedback.mediumImpact();
+    
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Transcription copied to clipboard'),
+        backgroundColor: AppColors.success,
+        duration: Duration(seconds: 2),
+        behavior: SnackBarBehavior.floating,
+      ),
     );
   }
   
@@ -134,6 +267,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 ),
               ),
               const SizedBox(height: 20),
+              ListTile(
+                leading: const Icon(Icons.copy, color: AppColors.primaryLight),
+                title: const Text('Copy Transcription'),
+                onTap: () {
+                  Navigator.pop(context);
+                  _copyTranscription(session);
+                },
+              ),
               ListTile(
                 leading: Icon(
                   session.isFavorite ? Icons.favorite : Icons.favorite_border,
