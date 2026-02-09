@@ -152,54 +152,7 @@ class SettingsScreen extends ConsumerWidget {
         ),
       ),
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Column(
-            children: [
-              TextField(
-                decoration: const InputDecoration(
-                  labelText: 'Azure OpenAI API Key',
-                  helperText: 'Your Azure OpenAI API key',
-                ),
-                obscureText: true,
-                onChanged: (value) {
-                  ref.read(settingsProvider.notifier).updateAzureConfig(apiKey: value);
-                },
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                decoration: const InputDecoration(
-                  labelText: 'Azure OpenAI Endpoint',
-                  helperText: 'e.g., https://your-resource.openai.azure.com',
-                ),
-                onChanged: (value) {
-                  ref.read(settingsProvider.notifier).updateAzureConfig(endpoint: value);
-                },
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                decoration: const InputDecoration(
-                  labelText: 'DeploymentOpenAI  Name',
-                  helperText: 'Your model deployment name',
-                ),
-                onChanged: (value) {
-                  ref.read(settingsProvider.notifier).updateAzureConfig(deploymentName: value);
-                },
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                decoration: const InputDecoration(
-                  labelText: 'OpenAI API Version',
-                  helperText: 'e.g., 2024-02-15-preview',
-                ),
-                onChanged: (value) {
-                  ref.read(settingsProvider.notifier).updateAzureConfig(apiVersion: value);
-                },
-              ),
-              const SizedBox(height: 16),
-            ],
-          ),
-        ),
+        _AzureConfigForm(settings: settings),
       ],
     );
   }
@@ -215,24 +168,7 @@ class SettingsScreen extends ConsumerWidget {
         ),
       ),
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Column(
-            children: [
-              TextField(
-                decoration: const InputDecoration(
-                  labelText: 'API Key',
-                  helperText: 'Your Google AI Studio API key',
-                ),
-                obscureText: true,
-                onChanged: (value) {
-                  ref.read(settingsProvider.notifier).updateGeminiConfig(apiKey: value);
-                },
-              ),
-              const SizedBox(height: 16),
-            ],
-          ),
-        ),
+        _GeminiConfigForm(settings: settings),
       ],
     );
   }
@@ -411,6 +347,173 @@ class SettingsScreen extends ConsumerWidget {
       leading: Icon(Icons.code),
       title: Text('Version'),
       subtitle: Text('1.0.0'),
+    );
+  }
+}
+
+/// Stateful widget to manage Azure configuration form with controllers
+class _AzureConfigForm extends ConsumerStatefulWidget {
+  const _AzureConfigForm({required this.settings});
+  
+  final AppSettings settings;
+  
+  @override
+  ConsumerState<_AzureConfigForm> createState() => _AzureConfigFormState();
+}
+
+class _AzureConfigFormState extends ConsumerState<_AzureConfigForm> {
+  late TextEditingController _endpointController;
+  late TextEditingController _apiKeyController;
+  late TextEditingController _apiVersionController;
+  late TextEditingController _deploymentNameController;
+  
+  @override
+  void initState() {
+    super.initState();
+    _endpointController = TextEditingController(text: widget.settings.azureEndpoint);
+    _apiKeyController = TextEditingController(text: widget.settings.azureApiKey);
+    _apiVersionController = TextEditingController(text: widget.settings.azureApiVersion);
+    _deploymentNameController = TextEditingController(text: widget.settings.azureDeploymentName);
+  }
+  
+  @override
+  void didUpdateWidget(_AzureConfigForm oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Update controllers if settings change externally
+    if (widget.settings.azureEndpoint != oldWidget.settings.azureEndpoint) {
+      _endpointController.text = widget.settings.azureEndpoint ?? '';
+    }
+    if (widget.settings.azureApiKey != oldWidget.settings.azureApiKey) {
+      _apiKeyController.text = widget.settings.azureApiKey ?? '';
+    }
+    if (widget.settings.azureApiVersion != oldWidget.settings.azureApiVersion) {
+      _apiVersionController.text = widget.settings.azureApiVersion ?? '';
+    }
+    if (widget.settings.azureDeploymentName != oldWidget.settings.azureDeploymentName) {
+      _deploymentNameController.text = widget.settings.azureDeploymentName ?? '';
+    }
+  }
+  
+  @override
+  void dispose() {
+    _endpointController.dispose();
+    _apiKeyController.dispose();
+    _apiVersionController.dispose();
+    _deploymentNameController.dispose();
+    super.dispose();
+  }
+  
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Column(
+        children: [
+          TextField(
+            controller: _endpointController,
+            decoration: const InputDecoration(
+              labelText: 'Azure OpenAI Endpoint',
+              helperText: 'e.g., https://your-resource.openai.azure.com',
+            ),
+            onChanged: (value) {
+              ref.read(settingsProvider.notifier).updateAzureConfig(endpoint: value);
+            },
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _apiKeyController,
+            decoration: const InputDecoration(
+              labelText: 'Azure OpenAI API Key',
+              helperText: 'Your Azure OpenAI API key',
+            ),
+            obscureText: true,
+            onChanged: (value) {
+              ref.read(settingsProvider.notifier).updateAzureConfig(apiKey: value);
+            },
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _apiVersionController,
+            decoration: const InputDecoration(
+              labelText: 'OpenAI API Version',
+              helperText: 'e.g., 2025-03-01-preview',
+            ),
+            onChanged: (value) {
+              ref.read(settingsProvider.notifier).updateAzureConfig(apiVersion: value);
+            },
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _deploymentNameController,
+            decoration: const InputDecoration(
+              labelText: 'Deployment Name',
+              helperText: 'Your model deployment name',
+            ),
+            onChanged: (value) {
+              ref.read(settingsProvider.notifier).updateAzureConfig(deploymentName: value);
+            },
+          ),
+          const SizedBox(height: 16),
+        ],
+      ),
+    );
+  }
+}
+
+/// Stateful widget to manage Gemini configuration form with controllers
+class _GeminiConfigForm extends ConsumerStatefulWidget {
+  const _GeminiConfigForm({required this.settings});
+  
+  final AppSettings settings;
+  
+  @override
+  ConsumerState<_GeminiConfigForm> createState() => _GeminiConfigFormState();
+}
+
+class _GeminiConfigFormState extends ConsumerState<_GeminiConfigForm> {
+  late TextEditingController _apiKeyController;
+  
+  @override
+  void initState() {
+    super.initState();
+    _apiKeyController = TextEditingController(text: widget.settings.geminiApiKey);
+  }
+  
+  @override
+  void didUpdateWidget(_GeminiConfigForm oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Update controller if settings change externally
+    if (widget.settings.geminiApiKey != oldWidget.settings.geminiApiKey) {
+      _apiKeyController.text = widget.settings.geminiApiKey ?? '';
+    }
+  }
+  
+  @override
+  void dispose() {
+    _apiKeyController.dispose();
+    super.dispose();
+  }
+  
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Column(
+        children: [
+          TextField(
+            controller: _apiKeyController,
+            decoration: const InputDecoration(
+              labelText: 'API Key',
+              helperText: 'Your Google AI Studio API key',
+            ),
+            obscureText: true,
+            onChanged: (value) {
+              ref.read(settingsProvider.notifier).updateGeminiConfig(apiKey: value);
+            },
+          ),
+          const SizedBox(height: 16),
+        ],
+      ),
     );
   }
 }

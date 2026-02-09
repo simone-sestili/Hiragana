@@ -59,16 +59,16 @@ class SettingsNotifier extends Notifier<AppSettings> {
     String? apiVersion,
   }) {
     state = state.copyWith(
-      azureApiKey: apiKey ?? state.azureApiKey,
-      azureEndpoint: endpoint ?? state.azureEndpoint,
-      azureDeploymentName: deploymentName ?? state.azureDeploymentName,
-      azureApiVersion: apiVersion ?? state.azureApiVersion,
+      azureApiKey: apiKey?.trim() ?? state.azureApiKey,
+      azureEndpoint: endpoint?.trim().replaceAll(RegExp(r'^/+|/+$'), '') ?? state.azureEndpoint,
+      azureDeploymentName: deploymentName?.trim() ?? state.azureDeploymentName,
+      azureApiVersion: apiVersion?.trim() ?? state.azureApiVersion,
     );
     _persist();
   }
   
   void updateGeminiConfig({String? apiKey}) {
-    state = state.copyWith(geminiApiKey: apiKey ?? state.geminiApiKey);
+    state = state.copyWith(geminiApiKey: apiKey?.trim() ?? state.geminiApiKey);
     _persist();
   }
   
