@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:permission_handler/permission_handler.dart';
 import '../../core/constants/app_constants.dart';
 import '../../domain/entities/app_settings.dart';
 import '../../domain/entities/transcription_session.dart';
@@ -14,6 +16,15 @@ import '../../domain/entities/usage_statistics.dart';
 class LocalStorageService {
   late SharedPreferences _prefs;
   
+  /// Request storage permission if needed
+  Future<bool> ensureStoragePermission() async {
+    final status = await Permission.storage.request();
+    if (status.isGranted) return true;
+    // For Android 13+ (API 33+), try manageExternalStorage
+    final manageStatus = await Permission.manageExternalStorage.request();
+    return manageStatus.isGranted;
+  }
+
   /// Initialize the storage service
   Future<void> init() async {
     _prefs = await SharedPreferences.getInstance();
@@ -66,6 +77,9 @@ class LocalStorageService {
   }
   
   Future<void> saveSession(TranscriptionSession session) async {
+    if (!await ensureStoragePermission()) {
+      throw Exception('Storage permission denied');
+    }
     final sessions = await getAllSessions();
     final index = sessions.indexWhere((s) => s.id == session.id);
     
@@ -79,6 +93,9 @@ class LocalStorageService {
   }
   
   Future<void> deleteSession(String id) async {
+    if (!await ensureStoragePermission()) {
+      throw Exception('Storage permission denied');
+    }
     final sessions = await getAllSessions();
     sessions.removeWhere((s) => s.id == id);
     await _prefs.setString(_sessionsKey, jsonEncode(sessions.map((s) => s.toJson()).toList()));

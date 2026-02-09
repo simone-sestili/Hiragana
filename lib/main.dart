@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'dart:io';
+import 'package:permission_handler/permission_handler.dart'; // <-- add this
 import 'core/constants/app_theme.dart';
 import 'domain/entities/app_settings.dart';
 import 'providers/settings_provider.dart';
@@ -13,6 +14,9 @@ import 'ui/navigation/app_navigation.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  
+  // Request storage permission at startup
+  await _requestStoragePermission();
   
   // Set preferred orientations
   await SystemChrome.setPreferredOrientations([
@@ -42,6 +46,19 @@ void main() async {
       child: const HiraganaApp(),
     ),
   );
+}
+
+/// Request storage permission for Android
+Future<void> _requestStoragePermission() async {
+  final status = await Permission.storage.request();
+  if (!status.isGranted) {
+    // For Android 13+ (API 33+), try manageExternalStorage
+    final manageStatus = await Permission.manageExternalStorage.request();
+    if (!manageStatus.isGranted) {
+      // Optionally show dialog or warning
+      debugPrint('Storage permission not granted');
+    }
+  }
 }
 
 /// Initialize storage folders for recordings and transcripts
