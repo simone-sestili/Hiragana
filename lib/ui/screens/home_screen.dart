@@ -303,12 +303,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   Future<void> _stopRecording() async {
     // print('🎙️ [DEBUG] Stop recording called');
     final recorder = ref.read(recordingProvider.notifier);
+    
+    // Set to processing state immediately to show spinner
+    final recordingNotifier = ref.read(recordingProvider.notifier);
+    recordingNotifier.setProcessing();
+    
     final recording = await recorder.stopRecording();
     // print('🎙️ [DEBUG] Recording stopped, result: ${recording != null ? recording.filePath : "null"}');
     if (recording != null) {
       await _processRecording(recording);
     } else {
       // print('🎙️ [DEBUG] WARNING: Recording is null, transcription will not proceed');
+      // Reset to idle if no recording
+      recordingNotifier.resetToIdle();
     }
   }
   
@@ -410,6 +417,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   Future<void> _processRecording(AudioRecording recording) async {
     // print('🎙️ [DEBUG] Starting transcription process for: ${recording.filePath}');
     
+    // Set recording state to processing
+    final recordingNotifier = ref.read(recordingProvider.notifier);
+    recordingNotifier.setProcessing();
+    
     final sessionNotifier = ref.read(currentSessionProvider.notifier);
     final sessionsNotifier = ref.read(sessionsListProvider.notifier);
     final transcriptionService = ref.read(transcriptionServiceProvider);
@@ -467,6 +478,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       sessionsNotifier.updateSession(updated);
       
       // print('🎙️ [DEBUG] Session updated to completed status');
+      
+      // Reset recording state to idle
+      recordingNotifier.resetToIdle();
+      
+      // Show transcription result to user
+      if (mounted) {
+        _showTranscriptionResult(transcription.text);
+      }
     } else {
       final error = result.errorOrNull;
       // print('🎙️ [DEBUG] Transcription failed with error: ${error?.message}');
@@ -479,7 +498,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       );
       sessionNotifier.updateSession(updated);
       sessionsNotifier.updateSession(updated);
+      
+      // Reset recording state to idle
+      recordingNotifier.resetToIdle();
     }
+  }
+
+  void _showTranscriptionResult(String transcription) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => _TranscriptionResultSheet(transcription: transcription),
+    );
   }
 
   Future<String?> _writeTranscriptFile(
@@ -588,6 +619,234 @@ class _ActionButton extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Beautiful bottom sheet to display transcription result
+class _TranscriptionResultSheet extends StatefulWidget {
+  final String transcription;
+
+  const _TranscriptionResultSheet({required this.transcription});
+
+  @override
+  State<_TranscriptionResultSheet> createState() => _TranscriptionResultSheetState();
+}
+
+class _TranscriptionResultSheetState extends State<_TranscriptionResultSheet>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _animationController;
+  bool _copied = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _animationController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 800),
+    );
+    _animationController.forward();
+  }
+
+  @override
+  void dispose() {
+    _animationController.dispose();
+    super.dispose();
+  }
+
+  void _copyToClipboard() {
+    Clipboard.setData(ClipboardData(text: widget.transcription));
+    setState(() => _copied = true);
+    HapticFeedback.mediumImpact();
+    
+    Future.delayed(const Duration(seconds: 2), () {
+      if (mounted) {
+        setState(() => _copied = false);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return GestureDetector(
+      onTap: () => Navigator.pop(context),
+      behavior: HitTestBehavior.opaque,
+      child: GestureDetector(
+        onTap: () {}, // Prevent dismissal when tapping content
+        child: DraggableScrollableSheet(
+          initialChildSize: 0.7,
+          minChildSize: 0.5,
+          maxChildSize: 0.95,
+          builder: (context, scrollController) {
+            return Container(
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surface,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.3),
+                    blurRadius: 24,
+                    offset: const Offset(0, -4),
+                  ),
+                ],
+              ),
+              child: Column(
+                children: [
+                  // Handle bar
+                  Container(
+                    margin: const EdgeInsets.only(top: 12, bottom: 8),
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+
+                  // Header
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+                    child: FadeTransition(
+                      opacity: CurvedAnimation(
+                        parent: _animationController,
+                        curve: const Interval(0.0, 0.4, curve: Curves.easeOut),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: AppColors.success.withValues(alpha: 0.1),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.check_circle_outline,
+                              color: AppColors.success,
+                              size: 28,
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Transcription Complete',
+                                  style: AppTypography.titleLarge.copyWith(
+                                    color: theme.colorScheme.onSurface,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  '${widget.transcription.length} characters',
+                                  style: AppTypography.bodySmall.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: () => Navigator.pop(context),
+                            icon: Icon(
+                              Icons.close,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  const Divider(height: 1),
+
+                  // Transcription content
+                  Expanded(
+                    child: FadeTransition(
+                      opacity: CurvedAnimation(
+                        parent: _animationController,
+                        curve: const Interval(0.2, 0.6, curve: Curves.easeOut),
+                      ),
+                      child: Container(
+                        width: double.infinity,
+                        margin: const EdgeInsets.all(24),
+                        padding: const EdgeInsets.all(20),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: theme.colorScheme.outline.withValues(alpha: 0.2),
+                          ),
+                        ),
+                        child: SingleChildScrollView(
+                          controller: scrollController,
+                          child: SelectableText(
+                            widget.transcription,
+                            style: AppTypography.bodyLarge.copyWith(
+                              color: theme.colorScheme.onSurface,
+                              height: 1.6,
+                            ),
+                            onTap: _copyToClipboard,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  // Action buttons
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
+                    child: SlideTransition(
+                      position: Tween<Offset>(
+                        begin: const Offset(0, 0.5),
+                        end: Offset.zero,
+                      ).animate(CurvedAnimation(
+                        parent: _animationController,
+                        curve: const Interval(0.4, 0.8, curve: Curves.easeOut),
+                      )),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () {
+                                Navigator.pop(context);
+                                // Navigate to history
+                              },
+                              icon: const Icon(Icons.history),
+                              label: const Text('View History'),
+                              style: OutlinedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(vertical: 16),
+                                side: BorderSide(
+                                  color: theme.colorScheme.outline.withValues(alpha: 0.5),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: FilledButton.icon(
+                              onPressed: _copyToClipboard,
+                              icon: Icon(_copied ? Icons.check : Icons.copy),
+                              label: Text(_copied ? 'Copied!' : 'Copy'),
+                              style: FilledButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(vertical: 16),
+                                backgroundColor: _copied ? AppColors.success : AppColors.primaryLight,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }
