@@ -27,13 +27,15 @@ class MicrophoneButton extends StatelessWidget {
   
   @override
   Widget build(BuildContext context) {
+    final isInteractive = state != RecordButtonState.processing;
+    
     return ScaleTapAnimation(
-      onTap: () {
+      onTap: isInteractive ? () {
         if (onTap != null) {
           HapticFeedback.mediumImpact();
           onTap!();
         }
-      },
+      } : null,
       scaleDown: 0.9,
       child: SizedBox(
         width: size * 1.5,
@@ -125,11 +127,24 @@ class MicrophoneButton extends StatelessWidget {
   }
   
   Widget _buildIcon() {
+    if (state == RecordButtonState.processing) {
+      return Center(
+        child: SizedBox(
+          width: size * 0.4,
+          height: size * 0.4,
+          child: CircularProgressIndicator(
+            strokeWidth: 3,
+            valueColor: const AlwaysStoppedAnimation<Color>(AppColors.white),
+          ),
+        ),
+      );
+    }
+    
     final iconData = switch (state) {
       RecordButtonState.idle => Icons.mic_rounded,
       RecordButtonState.recording => Icons.pause_rounded,
       RecordButtonState.paused => Icons.play_arrow_rounded,
-      RecordButtonState.processing => Icons.hourglass_top_rounded,
+      RecordButtonState.processing => Icons.mic_rounded, // Fallback, won't be used
     };
     
     return Center(

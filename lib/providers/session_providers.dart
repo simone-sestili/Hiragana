@@ -23,7 +23,10 @@ class RecordingNotifier extends Notifier<LiveRecordingState> {
   void _init() {
     final recorder = ref.read(audioRecorderProvider);
     recorder.stateStream.listen((newState) {
-      state = newState;
+      // Don't override processing state from the recorder
+      if (state.state != RecordingState.processing) {
+        state = newState;
+      }
     });
   }
   
@@ -113,6 +116,21 @@ class RecordingNotifier extends Notifier<LiveRecordingState> {
   Future<void> cancelRecording() async {
     final recorder = ref.read(audioRecorderProvider);
     await recorder.cancelRecording();
+  }
+
+  /// Set recording state to processing
+  void setProcessing() {
+    state = state.copyWith(state: RecordingState.processing);
+  }
+
+  /// Set recording state back to idle
+  void resetToIdle() {
+    state = state.copyWith(
+      state: RecordingState.idle,
+      currentDuration: Duration.zero,
+      currentAmplitude: 0.0,
+      recentAmplitudes: [],
+    );
   }
 }
 

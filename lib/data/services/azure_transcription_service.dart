@@ -59,7 +59,8 @@ class AzureTranscriptionService implements TranscriptionService {
           filename: fileName,
         ),
         'model': _deploymentName,
-        if (!detectLanguage && languageCode != null) 'language': languageCode,
+        'language': 'it'
+        // if (!detectLanguage && languageCode != null) 'language': languageCode,
       });
 
       final response = await _dio.post(
