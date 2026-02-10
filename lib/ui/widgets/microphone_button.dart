@@ -55,7 +55,7 @@ class MicrophoneButton extends StatelessWidget {
             BreathingAnimation(
               isActive: state == RecordButtonState.idle,
               minScale: 0.95,
-              maxScale: 1.0,
+              maxScale: 1.05,
               child: Container(
                 width: size,
                 height: size,
