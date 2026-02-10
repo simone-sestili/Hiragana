@@ -1,4 +1,5 @@
 import '../../domain/services/semantic_segmenter.dart';
+import '../../core/logging/betterstack_logger.dart';
 
 /// Implementation of the semantic segmenter.
 /// 
@@ -31,7 +32,15 @@ class SemanticSegmenterImpl implements SemanticSegmenter {
     int? targetBlockSize,
     double? pauseThresholdSeconds,
   }) async {
+    BetterStackLogger.debug('Starting semantic segmentation', data: {
+      'textLength': transcription.length,
+      'hasTimestamps': timestamps != null,
+      'timestampCount': timestamps?.length ?? 0,
+      'targetBlockSize': targetBlockSize ?? targetWordsPerBlock,
+    });
+    
     if (transcription.trim().isEmpty) {
+      BetterStackLogger.debug('Empty transcription, returning no segments');
       return [];
     }
     
@@ -40,11 +49,23 @@ class SemanticSegmenterImpl implements SemanticSegmenter {
     
     // First, try to use timestamps for natural pause-based segmentation
     if (timestamps != null && timestamps.isNotEmpty) {
-      return _segmentWithTimestamps(transcription, timestamps, pauseThreshold);
+      BetterStackLogger.debug('Using timestamp-based segmentation');
+      final segments = _segmentWithTimestamps(transcription, timestamps, pauseThreshold);
+      BetterStackLogger.info('Segmentation complete', data: {
+        'segmentCount': segments.length,
+        'method': 'timestamps',
+      });
+      return segments;
     }
     
     // Fall back to text-based segmentation
-    return _segmentByText(transcription, target);
+    BetterStackLogger.debug('Using text-based segmentation');
+    final segments = _segmentByText(transcription, target);
+    BetterStackLogger.info('Segmentation complete', data: {
+      'segmentCount': segments.length,
+      'method': 'text',
+    });
+    return segments;
   }
   
   List<SemanticBlockSegment> _segmentWithTimestamps(

@@ -4,6 +4,7 @@ import '../../domain/entities/llm_entities.dart';
 import '../../domain/services/llm_service.dart';
 import '../../core/utils/result.dart';
 import '../../core/utils/app_error.dart';
+import '../../core/logging/betterstack_logger.dart';
 import 'prompt_templates.dart';
 
 /// Azure OpenAI LLM Service implementation.
@@ -27,6 +28,12 @@ class AzureOpenAIService implements LLMService {
   
   @override
   Future<Result<void, LLMError>> configure(LLMProviderConfig config) async {
+    BetterStackLogger.debug('Configuring Azure OpenAI service', data: {
+      'endpoint': config.endpoint,
+      'deployment': config.deploymentName,
+      'hasApiKey': config.apiKey.isNotEmpty,
+    });
+    
     if (config.provider != LLMProvider.azureOpenAI) {
       return Failure(LLMError.notConfigured(provider: 'Azure OpenAI'));
     }
@@ -71,6 +78,14 @@ class AzureOpenAIService implements LLMService {
       final choice = data['choices'][0];
       final usage = data['usage'];
       
+      BetterStackLogger.info('Azure OpenAI request successful', data: {
+        'processingTimeMs': stopwatch.elapsedMilliseconds,
+        'inputTokens': usage['prompt_tokens'],
+        'outputTokens': usage['completion_tokens'],
+        'totalTokens': usage['total_tokens'],
+        'finishReason': choice['finish_reason'],
+      });
+      
       return Success(LLMResponse(
         processedText: choice['message']['content'].toString().trim(),
         inputTokens: usage['prompt_tokens'] as int,
@@ -103,21 +118,27 @@ class AzureOpenAIService implements LLMService {
   
   LLMError _handleDioError(DioException e) {
     if (e.response?.statusCode == 401) {
+      BetterStackLogger.warn('Azure OpenAI authentication failed - invalid API key');
       return LLMError.invalidApiKey(provider: 'Azure OpenAI');
     }
     if (e.response?.statusCode == 429) {
-      return const LLMError(
-        message: 'Rate limit exceeded. Please wait before trying again.',
-        code: 'RATE_LIMIT',
-      );
+      BetterStackLogger.warn('Azure OpenAI rate limit exceeded');
+      return const LLMError(message: 'Rate limit exceeded. Please wait before trying again.', code: 'RATE_LIMIT');
     }
     if (e.type == DioExceptionType.connectionTimeout ||
         e.type == DioExceptionType.receiveTimeout) {
+      BetterStackLogger.warn('Azure OpenAI request timed out', data: {
+        'type': e.type.name,
+      });
       return const LLMError(
         message: 'Request timed out. Please try again.',
         code: 'TIMEOUT',
       );
     }
+    BetterStackLogger.error('Azure OpenAI unhandled error', data: {
+      'statusCode': e.response?.statusCode,
+      'message': e.message,
+    });
     return LLMError.processingFailed(details: e.message);
   }
   

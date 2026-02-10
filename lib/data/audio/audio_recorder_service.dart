@@ -7,6 +7,7 @@ import '../../domain/entities/audio_recording.dart';
 import '../../domain/services/audio_service.dart';
 import '../../core/utils/result.dart';
 import '../../core/utils/app_error.dart';
+import '../../core/logging/betterstack_logger.dart';
 
 /// Implementation of AudioRecorderService using the record package.
 class AudioRecorderServiceImpl implements AudioRecorderService {
@@ -79,6 +80,7 @@ class AudioRecorderServiceImpl implements AudioRecorderService {
         final recordingsDir = Directory('${directory.path}/recordings');
         if (!await recordingsDir.exists()) {
           await recordingsDir.create(recursive: true);
+          BetterStackLogger.debug('Created recordings directory');
         }
         final id = const Uuid().v4();
         outputPath = '${recordingsDir.path}/$id.m4a';
@@ -154,10 +156,7 @@ class AudioRecorderServiceImpl implements AudioRecorderService {
   Future<Result<void, AudioError>> pauseRecording() async {
     try {
       if (!_currentState.isRecording) {
-        return const Failure(AudioError(
-          message: 'No recording in progress',
-          code: 'NOT_RECORDING',
-        ));
+        return const Failure(AudioError(message: 'No recording in progress', code: 'NOT_RECORDING'));
       }
       
       await _recorder.pause();
@@ -177,10 +176,7 @@ class AudioRecorderServiceImpl implements AudioRecorderService {
   Future<Result<void, AudioError>> resumeRecording() async {
     try {
       if (!_currentState.isPaused) {
-        return const Failure(AudioError(
-          message: 'Recording is not paused',
-          code: 'NOT_PAUSED',
-        ));
+        return const Failure(AudioError(message: 'Recording is not paused', code: 'NOT_PAUSED'));
       }
       
       await _recorder.resume();
@@ -208,10 +204,7 @@ class AudioRecorderServiceImpl implements AudioRecorderService {
       final path = await _recorder.stop();
       
       if (path == null || _currentRecordingPath == null) {
-        return const Failure(AudioError(
-          message: 'No recording file found',
-          code: 'NO_FILE',
-        ));
+        return const Failure(AudioError(message: 'No recording file found', code: 'NO_FILE'));
       }
       
       final file = File(_currentRecordingPath!);

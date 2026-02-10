@@ -1,8 +1,8 @@
 import 'dart:convert';
-import 'dart:io';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/logging/betterstack_logger.dart';
 import '../../domain/entities/app_settings.dart';
 import '../../domain/entities/transcription_session.dart';
 import '../../domain/entities/semantic_block.dart';
@@ -48,6 +48,7 @@ class LocalStorageService {
   
   Future<void> saveSettings(AppSettings settings) async {
     await _prefs.setString(StorageKeys.settings, jsonEncode(settings.toJson()));
+    BetterStackLogger.debug('Settings saved successfully');
   }
   
   // ══════════════════════════════════════════════════════════════════════════
@@ -78,6 +79,7 @@ class LocalStorageService {
   
   Future<void> saveSession(TranscriptionSession session) async {
     if (!await ensureStoragePermission()) {
+      BetterStackLogger.error('Storage permission denied when saving session');
       throw Exception('Storage permission denied');
     }
     final sessions = await getAllSessions();
@@ -94,6 +96,7 @@ class LocalStorageService {
   
   Future<void> deleteSession(String id) async {
     if (!await ensureStoragePermission()) {
+      BetterStackLogger.error('Storage permission denied when deleting session');
       throw Exception('Storage permission denied');
     }
     final sessions = await getAllSessions();
@@ -130,6 +133,9 @@ class LocalStorageService {
         final updatedBlocks = [...sessions[i].blocks];
         updatedBlocks[blockIndex] = block;
         sessions[i] = sessions[i].copyWith(blocks: updatedBlocks);
+        BetterStackLogger.debug('Block updated in session', data: {
+          'sessionId': sessions[i].id,
+        });
         break;
       }
     }
@@ -137,11 +143,18 @@ class LocalStorageService {
   }
   
   Future<void> deleteBlock(String blockId) async {
+    BetterStackLogger.info('Deleting block', data: {
+      'blockId': blockId,
+    });
+    
     final sessions = await getAllSessions();
     for (var i = 0; i < sessions.length; i++) {
       final updatedBlocks = sessions[i].blocks.where((b) => b.id != blockId).toList();
       if (updatedBlocks.length != sessions[i].blocks.length) {
         sessions[i] = sessions[i].copyWith(blocks: updatedBlocks);
+        BetterStackLogger.debug('Block deleted from session', data: {
+          'sessionId': sessions[i].id,
+        });
         break;
       }
     }
@@ -156,12 +169,18 @@ class LocalStorageService {
   
   Future<UsageStatistics> getStatistics() async {
     final json = _prefs.getString(_statsKey);
-    if (json == null) return UsageStatistics.empty();
+    if (json == null) {
+      BetterStackLogger.debug('No statistics found, returning empty');
+      return UsageStatistics.empty();
+    }
     
     try {
       final map = jsonDecode(json) as Map<String, dynamic>;
       return UsageStatistics.fromJson(map);
     } catch (e) {
+      BetterStackLogger.error('Failed to parse statistics', data: {
+        'error': e.toString(),
+      });
       return UsageStatistics.empty();
     }
   }
@@ -171,6 +190,10 @@ class LocalStorageService {
   }
   
   Future<void> recordTokenUsage(TokenUsageEvent event) async {
+    BetterStackLogger.debug('Recording token usage', data: {
+      'tokens': event.totalTokens,
+    });
+    
     final stats = await getStatistics();
     final updated = stats.recordUsage(event);
     await saveStatistics(updated);

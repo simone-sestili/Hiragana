@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import '../../core/utils/app_error.dart';
 import '../../core/utils/result.dart';
+import '../../core/logging/betterstack_logger.dart';
 import '../../domain/services/transcription_service.dart';
 
 /// Azure OpenAI transcription service implementation.
@@ -36,15 +37,27 @@ class AzureTranscriptionService implements TranscriptionService {
     String? languageCode,
     bool detectLanguage = true,
   }) async {
-    if (_apiKey == null || _apiKey!.isEmpty || _endpoint == null || _endpoint!.isEmpty) {
+    BetterStackLogger.info('___Starting transcription___', data: {
+      'filePath': filePath,
+      'languageCode': languageCode,
+      'detectLanguage': detectLanguage,
+      'endpoint': _endpoint ?? "",
+      'hasApiKey': _apiKey?.isNotEmpty ?? false,
+      'deploymentName': _deploymentName ?? "",
+    });
+    
+    if (_apiKey == null || _apiKey.isEmpty || _endpoint == null || _endpoint.isEmpty) {
       return Failure(TranscriptionError.failed(details: 'Azure OpenAI is not configured.'));
     }
-    if (_deploymentName == null || _deploymentName!.isEmpty) {
+    if (_deploymentName == null || _deploymentName.isEmpty) {
       return Failure(TranscriptionError.failed(details: 'Azure OpenAI deployment name is missing.'));
     }
 
     final file = File(filePath);
     if (!await file.exists()) {
+      BetterStackLogger.error('Audio file not found', data: {
+        'filePath': filePath,
+      });
       return Failure(TranscriptionError.failed(details: 'Audio file not found.'));
     }
 
@@ -52,6 +65,13 @@ class AzureTranscriptionService implements TranscriptionService {
       final apiVersion = _apiVersion?.isNotEmpty == true ? _apiVersion! : '2024-06-01';
       final url = '$_endpoint/openai/deployments/$_deploymentName/audio/transcriptions?api-version=$apiVersion';
       final fileName = file.path.split(Platform.pathSeparator).last;
+      final fileSize = await file.length();
+
+      BetterStackLogger.debug('Sending transcription...', data: {
+        'url': url,
+        'fileName': fileName,
+        'fileSizeBytes': fileSize,
+      });
 
       final formData = FormData.fromMap({
         'file': await MultipartFile.fromFile(
@@ -59,10 +79,10 @@ class AzureTranscriptionService implements TranscriptionService {
           filename: fileName,
         ),
         'model': _deploymentName,
-        'language': 'it'
-        // if (!detectLanguage && languageCode != null) 'language': languageCode,
+        if (!detectLanguage && languageCode != null) 'language': languageCode,
       });
 
+      final stopwatch = Stopwatch()..start();
       final response = await _dio.post(
         url,
         data: formData,
@@ -74,14 +94,18 @@ class AzureTranscriptionService implements TranscriptionService {
         ),
       );
 
+      stopwatch.stop();
+
       final data = response.data as Map<String, dynamic>;
       final text = (data['text'] as String?)?.trim() ?? '';
 
-      return Success(TranscriptionResult(
-        text: text,
-        languageCode: data['language'] as String? ?? languageCode,
-        confidence: data['confidence'] as double?,
-      ));
+      BetterStackLogger.info('Transcription successful!', data: {
+        'text': text,
+        'textLength': text.length,
+        'processingTimeMs': stopwatch.elapsedMilliseconds,
+      });
+
+      return Success(TranscriptionResult(text: text));
     } on DioException catch (e) {
       return Failure(_handleDioError(e));
     } catch (e) {
@@ -126,10 +150,10 @@ class AzureTranscriptionService implements TranscriptionService {
 
   @override
   Future<Result<bool, TranscriptionError>> validateConfiguration() async {
-    if (_apiKey == null || _apiKey!.isEmpty || _endpoint == null || _endpoint!.isEmpty) {
+    if (_apiKey == null || _apiKey.isEmpty || _endpoint == null || _endpoint.isEmpty) {
       return Failure(TranscriptionError.failed(details: 'Azure OpenAI is not configured.'));
     }
-    if (_deploymentName == null || _deploymentName!.isEmpty) {
+    if (_deploymentName == null || _deploymentName.isEmpty) {
       return Failure(TranscriptionError.failed(details: 'Azure OpenAI deployment name is missing.'));
     }
     return const Success(true);
@@ -143,14 +167,23 @@ class AzureTranscriptionService implements TranscriptionService {
   TranscriptionError _handleDioError(DioException e) {
     final status = e.response?.statusCode;
     if (status == 401) {
+      BetterStackLogger.warn('Transcription authentication failed');
       return TranscriptionError.failed(details: 'Invalid API key.');
     }
     if (status == 429) {
+      BetterStackLogger.warn('Transcription rate limit exceeded');
       return TranscriptionError.failed(details: 'Rate limit exceeded.');
     }
     if (e.type == DioExceptionType.connectionTimeout || e.type == DioExceptionType.receiveTimeout) {
+      BetterStackLogger.warn('Transcription request timed out', data: {
+        'type': e.type.name,
+      });
       return TranscriptionError.failed(details: 'Request timed out.');
     }
+    BetterStackLogger.error('Transcription unhandled error', data: {
+      'statusCode': status,
+      'message': e.message,
+    });
     return TranscriptionError.failed(details: e.message);
   }
 }

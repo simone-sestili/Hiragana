@@ -4,6 +4,7 @@ import '../../domain/entities/llm_entities.dart';
 import '../../domain/services/llm_service.dart';
 import '../../core/utils/result.dart';
 import '../../core/utils/app_error.dart';
+import '../../core/logging/betterstack_logger.dart';
 import 'prompt_templates.dart';
 
 /// Google Gemini LLM Service implementation.
@@ -29,6 +30,10 @@ class GoogleGeminiService implements LLMService {
   
   @override
   Future<Result<void, LLMError>> configure(LLMProviderConfig config) async {
+    BetterStackLogger.debug('Configuring Google Gemini service', data: {
+      'hasApiKey': config.apiKey.isNotEmpty,
+    });
+    
     if (config.provider != LLMProvider.googleGemini) {
       return Failure(LLMError.notConfigured(provider: 'Google Gemini'));
     }
@@ -84,6 +89,15 @@ class GoogleGeminiService implements LLMService {
       final outputTokens = usageMetadata?['candidatesTokenCount'] as int? ?? 
           estimateTokens(content);
       
+      BetterStackLogger.info('Google Gemini request successful', data: {
+        'processingTimeMs': stopwatch.elapsedMilliseconds,
+        'inputTokens': inputTokens,
+        'outputTokens': outputTokens,
+        'totalTokens': inputTokens + outputTokens,
+        'finishReason': candidate['finishReason'],
+        'hadUsageMetadata': usageMetadata != null,
+      });
+      
       return Success(LLMResponse(
         processedText: content.trim(),
         inputTokens: inputTokens,
@@ -118,22 +132,25 @@ class GoogleGeminiService implements LLMService {
     if (e.response?.statusCode == 400) {
       final error = e.response?.data;
       if (error != null && error.toString().contains('API_KEY')) {
+        BetterStackLogger.warn('Google Gemini authentication failed - invalid API key');
         return LLMError.invalidApiKey(provider: 'Google Gemini');
       }
     }
     if (e.response?.statusCode == 429) {
-      return const LLMError(
-        message: 'Rate limit exceeded. Please wait before trying again.',
-        code: 'RATE_LIMIT',
-      );
+      BetterStackLogger.warn('Google Gemini rate limit exceeded');
+      return const LLMError(message: 'Rate limit exceeded. Please wait before trying again.', code: 'RATE_LIMIT');
     }
     if (e.type == DioExceptionType.connectionTimeout ||
         e.type == DioExceptionType.receiveTimeout) {
-      return const LLMError(
-        message: 'Request timed out. Please try again.',
-        code: 'TIMEOUT',
-      );
+      BetterStackLogger.warn('Google Gemini request timed out', data: {
+        'type': e.type.name,
+      });
+      return const LLMError(message: 'Request timed out. Please try again.', code: 'TIMEOUT');
     }
+    BetterStackLogger.error('Google Gemini unhandled error', data: {
+      'statusCode': e.response?.statusCode,
+      'message': e.message,
+    });
     return LLMError.processingFailed(details: e.message);
   }
   

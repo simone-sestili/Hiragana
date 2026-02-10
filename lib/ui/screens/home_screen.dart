@@ -14,6 +14,7 @@ import '../../providers/service_providers.dart';
 import '../widgets/microphone_button.dart';
 import '../widgets/undo_toast.dart';
 import '../animations/animations.dart';
+import '../../core/logging/betterstack_logger.dart';
 
 /// Home screen with the central recording button.
 /// 
@@ -284,13 +285,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       if (hasPermission) {
         await recorder.startRecording();
       } else {
+        BetterStackLogger.warn('Microphone permission denied');
         _showPermissionDeniedSnackBar();
       }
     } else if (recordingState.isRecording) {
-      // Pause recording
       await recorder.pauseRecording();
     } else if (recordingState.isPaused) {
-      // Resume recording
       await recorder.resumeRecording();
     }
   }
@@ -301,7 +301,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   }
   
   Future<void> _stopRecording() async {
-    // print('🎙️ [DEBUG] Stop recording called');
     final recorder = ref.read(recordingProvider.notifier);
     
     // Set to processing state immediately to show spinner
@@ -309,11 +308,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     recordingNotifier.setProcessing();
     
     final recording = await recorder.stopRecording();
-    // print('🎙️ [DEBUG] Recording stopped, result: ${recording != null ? recording.filePath : "null"}');
     if (recording != null) {
       await _processRecording(recording);
     } else {
-      // print('🎙️ [DEBUG] WARNING: Recording is null, transcription will not proceed');
+      BetterStackLogger.warn('No recording returned, cannot proceed with transcription');
       // Reset to idle if no recording
       recordingNotifier.resetToIdle();
     }
@@ -356,6 +354,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   }
   
   void _undoDelete() {
+    BetterStackLogger.debug('Undo delete triggered');
     // Cancel the deletion timer
     _deleteTimer?.cancel();
     
@@ -393,29 +392,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       final file = File(recording.filePath);
       if (await file.exists()) {
         await file.delete();
+        BetterStackLogger.debug('Audio file deleted', data: {'filePath': recording.filePath});
       }
       
       // Also delete transcript file if it exists
       final transcriptFile = File(recording.filePath.replaceAll('.m4a', '.txt'));
       if (await transcriptFile.exists()) {
         await transcriptFile.delete();
+        BetterStackLogger.debug('Transcript file deleted', data: {'filePath': transcriptFile.path});
       }
     } catch (e) {
-      // Silently fail - file might already be deleted
+      BetterStackLogger.error('Error during file deletion', data: {
+        'error': e.toString(),
+      });
     }
   }
-  
-  Future<void> _togglePause(LiveRecordingState recordingState) async {
-    final recorder = ref.read(recordingProvider.notifier);
-    if (recordingState.isPaused) {
-      await recorder.resumeRecording();
-    } else {
-      await recorder.pauseRecording();
-    }
-  }
-  
+
   Future<void> _processRecording(AudioRecording recording) async {
-    // print('🎙️ [DEBUG] Starting transcription process for: ${recording.filePath}');
     
     // Set recording state to processing
     final recordingNotifier = ref.read(recordingProvider.notifier);
@@ -426,11 +419,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     final transcriptionService = ref.read(transcriptionServiceProvider);
     final settings = ref.read(settingsProvider);
 
-    // print('🎙️ [DEBUG] Creating session from recording...');
     var session = sessionNotifier.createSessionFromRecording(recording);
     sessionsNotifier.addSession(session);
 
-    // print('🎙️ [DEBUG] Updating session status to transcribing...');
     session = session.copyWith(
       status: SessionStatus.transcribing,
       updatedAt: DateTime.now(),
@@ -438,8 +429,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     sessionNotifier.updateSession(session);
     sessionsNotifier.updateSession(session);
 
-    // print('🎙️ [DEBUG] Calling transcription service with file: ${recording.filePath}');
-    // print('🎙️ [DEBUG] Settings - apiKey: ${settings.azureApiKey?.substring(0, 10)}..., endpoint: ${settings.azureEndpoint}');
     
     final result = await transcriptionService.transcribeFile(
       recording.filePath,
@@ -447,14 +436,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       detectLanguage: true,
     );
 
-    // print('🎙️ [DEBUG] Transcription result: ${result.isSuccess ? "SUCCESS" : "FAILURE"}');
     
     if (!mounted) return;
 
     if (result.isSuccess) {
       final transcription = result.valueOrNull!;
-      // print('🎙️ [DEBUG] Transcription text length: ${transcription.text.length} chars');
-      // print('🎙️ [DEBUG] Transcription text preview: ${transcription.text.substring(0, transcription.text.length > 100 ? 100 : transcription.text.length)}');
       
       final transcriptPath = await _writeTranscriptFile(
         recording.filePath,
@@ -462,12 +448,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         settings.storagePath,
       );
 
-      // print('🎙️ [DEBUG] Transcript file written to: $transcriptPath');
 
       final updated = session.copyWith(
         status: SessionStatus.completed,
         rawTranscription: transcription.text,
-        languageCode: transcription.languageCode ?? settings.languageCode,
         updatedAt: DateTime.now(),
         metadata: {
           ...?session.metadata,
@@ -476,8 +460,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       );
       sessionNotifier.updateSession(updated);
       sessionsNotifier.updateSession(updated);
-      
-      // print('🎙️ [DEBUG] Session updated to completed status');
       
       // Reset recording state to idle
       recordingNotifier.resetToIdle();
@@ -488,8 +470,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       }
     } else {
       final error = result.errorOrNull;
-      // print('🎙️ [DEBUG] Transcription failed with error: ${error?.message}');
-      // print('🎙️ [DEBUG] Error code: ${error?.code}');
+      BetterStackLogger.error('Transcription failed', data: {
+        'sessionId': session.id,
+        'errorMessage': error?.message,
+        'errorCode': error?.code,
+      });
       
       final updated = session.copyWith(
         status: SessionStatus.failed,
@@ -533,8 +518,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
       final transcriptPath = '${transcriptsDir.path}/$nameWithoutExt.txt';
       await File(transcriptPath).writeAsString(text);
+      BetterStackLogger.debug('Transcript file written successfully', data: {'path': transcriptPath});
       return transcriptPath;
-    } catch (_) {
+    } catch (e) {
+      BetterStackLogger.error('Error writing transcript file: $e');
       return null;
     }
   }
@@ -566,6 +553,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   }
   
   void _showPermissionDeniedSnackBar() {
+    BetterStackLogger.warn('Showing permission denied snackbar');
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: const Text('Microphone permission is required for recording'),
