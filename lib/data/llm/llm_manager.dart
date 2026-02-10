@@ -2,6 +2,7 @@ import '../../domain/entities/llm_entities.dart';
 import '../../domain/services/llm_service.dart';
 import '../../core/utils/result.dart';
 import '../../core/utils/app_error.dart';
+import '../../core/logging/betterstack_logger.dart';
 import 'azure_openai_service.dart';
 import 'google_gemini_service.dart';
 
@@ -103,10 +104,25 @@ class LLMManagerImpl implements LLMManager {
           model: _configs[fallback]?.defaultModel ?? 
                  LLMModel.forProvider(fallback).first,
         );
-        return fallbackService.processText(fallbackRequest);
+        final fallbackResult = await fallbackService.processText(fallbackRequest);
+        
+        if (fallbackResult.isSuccess) {
+          BetterStackLogger.info('Fallback provider succeeded', data: {
+            'fallbackProvider': fallback.displayName,
+          });
+        } else {
+          BetterStackLogger.error('Fallback provider also failed', data: {
+            'fallbackProvider': fallback.displayName,
+          });
+        }
+        
+        return fallbackResult;
       }
     }
     
+    BetterStackLogger.error('No fallback available, returning original failure', data: {
+      'primaryProvider': currentProvider.displayName,
+    });
     return result; // Return original failure
   }
   

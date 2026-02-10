@@ -5,6 +5,7 @@ import 'package:path_provider/path_provider.dart';
 import 'dart:io';
 import 'package:permission_handler/permission_handler.dart'; // <-- add this
 import 'core/constants/app_theme.dart';
+import 'core/logging/betterstack_logger.dart';
 import 'domain/entities/app_settings.dart';
 import 'providers/settings_provider.dart';
 import 'providers/session_providers.dart';
@@ -36,6 +37,13 @@ void main() async {
   final initialSettings = await storageService.getSettings();
   final initialSessions = await storageService.getAllSessions();
   
+  BetterStackLogger.info('========== APPLICATION INITIALIZATION COMPLETE ==========', data: {
+    'platform': Platform.operatingSystem,
+    'version': Platform.operatingSystemVersion,
+    'sessionsCount': initialSessions.length,
+    'hasAzureConfig': initialSettings.azureApiKey?.isNotEmpty ?? false,
+  });
+  
   runApp(
     ProviderScope(
       overrides: [
@@ -55,8 +63,13 @@ Future<void> _requestStoragePermission() async {
     // For Android 13+ (API 33+), try manageExternalStorage
     final manageStatus = await Permission.manageExternalStorage.request();
     if (!manageStatus.isGranted) {
-      // Optionally show dialog or warning
+      BetterStackLogger.error('Storage permission denied', data: {
+        'storageStatus': status.name,
+        'manageStatus': manageStatus.name,
+      });
       debugPrint('Storage permission not granted');
+    } else {
+      BetterStackLogger.info('Manage external storage permission granted');
     }
   }
 }
@@ -71,7 +84,10 @@ Future<void> _initializeStorageFolders() async {
       directory = await getApplicationDocumentsDirectory();
     }
     
-    if (directory == null) return;
+    if (directory == null) {
+      BetterStackLogger.error('Failed to get storage directory');
+      return;
+    }
     
     // Create default path: main storage / Recordings / Hiragana
     String basePath;
@@ -100,8 +116,16 @@ Future<void> _initializeStorageFolders() async {
     if (!await transcriptsDir.exists()) {
       await transcriptsDir.create(recursive: true);
     }
+    
+    BetterStackLogger.info('Storage folders initialized successfully', data: {
+      'recordingsPath': recordingsDir.path,
+      'transcriptsPath': transcriptsDir.path,
+    });
   } catch (e) {
     // Log error but don't crash the app
+    BetterStackLogger.error('Error initializing storage folders', data: {
+      'error': e.toString(),
+    });
     debugPrint('Error initializing storage folders: $e');
   }
 }
