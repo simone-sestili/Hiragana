@@ -228,7 +228,7 @@ class TranscriptionSession extends Equatable {
           .map((b) => SemanticBlock.fromJson(b as Map<String, dynamic>))
           .toList(),
       recordingDuration: Duration(milliseconds: json['recordingDurationMs'] as int? ?? 0),
-      languageCode: json['languageCode'] as String? ?? 'en',
+      languageCode: json['languageCode'] as String? ?? 'it',
       createdAt: DateTime.parse(json['createdAt'] as String),
       updatedAt: DateTime.parse(json['updatedAt'] as String),
       totalTokensUsed: json['totalTokensUsed'] as int? ?? 0,
