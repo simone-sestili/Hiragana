@@ -87,8 +87,8 @@ class StatisticsScreen extends ConsumerWidget {
       crossAxisCount: 2,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 12,
-      crossAxisSpacing: 12,
+      mainAxisSpacing: 8,
+      crossAxisSpacing: 0,
       childAspectRatio: 1.3,
       children: [
         StatCard(
