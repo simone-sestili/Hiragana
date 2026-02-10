@@ -1,63 +1,13 @@
 import '../../core/utils/result.dart';
 import '../../core/utils/app_error.dart';
 
-/// Transcription result
 class TranscriptionResult {
-  /// The transcribed text
   final String text;
-  
-  /// Detected language code
-  final String? languageCode;
-  
-  /// Confidence score (0-1)
-  final double? confidence;
-  
-  /// Duration of the audio
   final Duration? duration;
-  
-  /// Word-level timestamps (if available)
-  final List<WordTimestamp>? wordTimestamps;
-  
-  /// Sentence-level segments
-  final List<TranscriptionSegment>? segments;
   
   const TranscriptionResult({
     required this.text,
-    this.languageCode,
-    this.confidence,
     this.duration,
-    this.wordTimestamps,
-    this.segments,
-  });
-}
-
-/// Word with timestamp information
-class WordTimestamp {
-  final String word;
-  final Duration startTime;
-  final Duration endTime;
-  final double? confidence;
-  
-  const WordTimestamp({
-    required this.word,
-    required this.startTime,
-    required this.endTime,
-    this.confidence,
-  });
-}
-
-/// A segment of transcription (usually a sentence)
-class TranscriptionSegment {
-  final String text;
-  final Duration startTime;
-  final Duration endTime;
-  final double? confidence;
-  
-  const TranscriptionSegment({
-    required this.text,
-    required this.startTime,
-    required this.endTime,
-    this.confidence,
   });
 }
 
