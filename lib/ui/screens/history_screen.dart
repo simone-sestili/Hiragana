@@ -92,7 +92,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   
   Widget _buildSessionsList(List sessions, WidgetRef ref) {
     return ListView.builder(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
       itemCount: sessions.length,
       itemBuilder: (context, index) {
         final session = sessions[index];

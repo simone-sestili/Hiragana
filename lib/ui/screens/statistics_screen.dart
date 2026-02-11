@@ -5,6 +5,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_typography.dart';
 import '../../providers/statistics_providers.dart';
 import '../widgets/statistics_widgets.dart';
+import '../widgets/section_title.dart';
 
 /// Statistics screen showing usage analytics.
 class StatisticsScreen extends ConsumerWidget {
@@ -30,51 +31,31 @@ class StatisticsScreen extends ConsumerWidget {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(24, 16, 24, 140),
         children: [
           // Overview section
-          Text(
-            'Overview',
-            style: AppTypography.titleMedium.copyWith(
-              color: theme.colorScheme.onSurface,
-            ),
-          ),
+          SectionTitle(title: 'Overview'),
           const SizedBox(height: 12),
-          _buildOverviewGrid(stats),
+          _buildOverviewGrid(context, stats),
           
           const SizedBox(height: 24),
           
           // Token usage section
-          Text(
-            'Token Usage',
-            style: AppTypography.titleMedium.copyWith(
-              color: theme.colorScheme.onSurface,
-            ),
-          ),
+          SectionTitle(title: 'Token Usage'),
           const SizedBox(height: 12),
           _buildTokenUsageCard(stats, providerBreakdown, theme),
           
           const SizedBox(height: 24),
           
           // Trends section
-          Text(
-            'Trends',
-            style: AppTypography.titleMedium.copyWith(
-              color: theme.colorScheme.onSurface,
-            ),
-          ),
+          SectionTitle(title: 'Trends'),
           const SizedBox(height: 12),
           _buildTrendsCard(stats, theme),
           
           const SizedBox(height: 24),
           
           // Cost breakdown
-          Text(
-            'Cost Breakdown',
-            style: AppTypography.titleMedium.copyWith(
-              color: theme.colorScheme.onSurface,
-            ),
-          ),
+          SectionTitle(title: 'Cost Breakdown'),
           const SizedBox(height: 12),
           _buildCostCard(stats, theme),
         ],
@@ -82,38 +63,47 @@ class StatisticsScreen extends ConsumerWidget {
     );
   }
   
-  Widget _buildOverviewGrid(stats) {
-    return GridView.count(
-      crossAxisCount: 2,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 8,
-      crossAxisSpacing: 0,
-      childAspectRatio: 1.3,
+  Widget _buildOverviewGrid(BuildContext context, stats) {
+    final double cardWidth = (MediaQuery.of(context).size.width - 24 * 2 - 4) / 2;
+    return Wrap(
+      spacing: 4,
+      runSpacing: 4,
       children: [
-        StatCard(
-          value: stats.formattedTotalTime,
-          label: 'Recording Time',
-          icon: Icons.timer_outlined,
-          iconColor: AppColors.primaryLight,
+        SizedBox(
+          width: cardWidth,
+          child: StatCard(
+            value: stats.formattedTotalTime,
+            label: 'Recording Time',
+            icon: Icons.timer_outlined,
+            iconColor: AppColors.primaryLight,
+          ),
         ),
-        StatCard(
-          value: '${stats.totalSessions}',
-          label: 'Sessions',
-          icon: Icons.mic_rounded,
-          iconColor: AppColors.info,
+        SizedBox(
+          width: cardWidth,
+          child: StatCard(
+            value: '${stats.totalSessions}',
+            label: 'Sessions',
+            icon: Icons.mic_rounded,
+            iconColor: AppColors.info,
+          ),
         ),
-        StatCard(
-          value: '${stats.totalBlocks}',
-          label: 'Blocks',
-          icon: Icons.layers_outlined,
-          iconColor: AppColors.success,
+        SizedBox(
+          width: cardWidth,
+          child: StatCard(
+            value: '${stats.totalBlocks}',
+            label: 'Blocks',
+            icon: Icons.layers_outlined,
+            iconColor: AppColors.success,
+          ),
         ),
-        StatCard(
-          value: _formatNumber(stats.totalWords),
-          label: 'Words',
-          icon: Icons.text_fields,
-          iconColor: AppColors.warning,
+        SizedBox(
+          width: cardWidth,
+          child: StatCard(
+            value: _formatNumber(stats.totalWords),
+            label: 'Words',
+            icon: Icons.text_fields,
+            iconColor: AppColors.warning,
+          ),
         ),
       ],
     );
