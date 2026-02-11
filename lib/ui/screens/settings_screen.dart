@@ -22,6 +22,7 @@ class SettingsScreen extends ConsumerWidget {
         title: const Text('Settings'),
       ),
       body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
         children: [
           // Appearance section
           _buildSectionHeader('Appearance', theme),

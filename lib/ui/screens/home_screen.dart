@@ -86,6 +86,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       ),
       child: Scaffold(
         body: SafeArea(
+          bottom: false,
           child: Column(
             children: [
               // Top section with branding
@@ -251,7 +252,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       opacity: recordingState.isRecording ? 0.0 : 1.0,
       duration: const Duration(milliseconds: 300),
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.fromLTRB(24, 24, 24, 140),
         child: AnimatedSwitcher(
           duration: const Duration(milliseconds: 500),
           child: Text(
@@ -670,6 +671,7 @@ class _TranscriptionResultSheetState extends State<_TranscriptionResultSheet>
           maxChildSize: 0.95,
           builder: (context, scrollController) {
             return Container(
+              padding: EdgeInsets.only(bottom: 24),
               decoration: BoxDecoration(
                 color: theme.colorScheme.surface,
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
