@@ -64,6 +64,7 @@ class _AppNavigationState extends State<AppNavigation> {
               ];
               return Flexible(
                 child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
                   onTap: () {
                     HapticFeedback.selectionClick();
                     setState(() {
