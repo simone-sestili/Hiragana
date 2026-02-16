@@ -90,19 +90,19 @@ class StatisticsScreen extends ConsumerWidget {
         SizedBox(
           width: cardWidth,
           child: StatCard(
-            value: '${stats.totalBlocks}',
-            label: 'Blocks',
-            icon: Icons.layers_outlined,
-            iconColor: AppColors.success,
+            value: _formatNumber(stats.totalWords),
+            label: 'Words',
+            icon: Icons.text_fields,
+            iconColor: AppColors.warning,
           ),
         ),
         SizedBox(
           width: cardWidth,
           child: StatCard(
-            value: _formatNumber(stats.totalWords),
-            label: 'Words',
-            icon: Icons.text_fields,
-            iconColor: AppColors.warning,
+            value: _formatNumber(stats.totalOutputTokens),
+            label: 'Output Tokens',
+            icon: Icons.token_outlined,
+            iconColor: AppColors.success,
           ),
         ),
       ],
@@ -123,13 +123,13 @@ class StatisticsScreen extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        _formatNumber(stats.totalTokens),
+                        _formatNumber(stats.totalOutputTokens),
                         style: AppTypography.statNumber.copyWith(
                           color: theme.colorScheme.onSurface,
                         ),
                       ),
                       Text(
-                        'Total Tokens',
+                        'Output Tokens',
                         style: AppTypography.statLabel.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -148,13 +148,13 @@ class StatisticsScreen extends ConsumerWidget {
               children: [
                 _ProviderStat(
                   name: 'Azure',
-                  tokens: stats.azureTokens,
+                  tokens: stats.azureOutputTokens,
                   color: AppColors.primaryLight,
                 ),
                 const SizedBox(width: 24),
                 _ProviderStat(
                   name: 'Gemini',
-                  tokens: stats.geminiTokens,
+                  tokens: stats.geminiOutputTokens,
                   color: AppColors.info,
                 ),
               ],
@@ -188,7 +188,7 @@ class StatisticsScreen extends ConsumerWidget {
   
   Widget _buildTrendsCard(stats, ThemeData theme) {
     // Generate sample data for chart
-    final spots = stats.dailyStats.asMap().entries.map((entry) {
+    final spots = stats.dailyStats.asMap().entries.map<FlSpot>((entry) {
       return FlSpot(entry.key.toDouble(), entry.value.tokens.toDouble());
     }).toList();
     

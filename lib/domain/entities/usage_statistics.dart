@@ -19,12 +19,21 @@ class UsageStatistics extends Equatable {
   
   /// Total tokens used (all providers)
   final int totalTokens;
+
+  /// Total output tokens (all providers)
+  final int totalOutputTokens;
   
   /// Tokens used by Azure OpenAI
   final int azureTokens;
+
+  /// Output tokens used by Azure OpenAI
+  final int azureOutputTokens;
   
   /// Tokens used by Google Gemini
   final int geminiTokens;
+
+  /// Output tokens used by Google Gemini
+  final int geminiOutputTokens;
   
   /// Total estimated cost (USD)
   final double totalEstimatedCost;
@@ -60,8 +69,11 @@ class UsageStatistics extends Equatable {
     this.totalWords = 0,
     this.totalCharacters = 0,
     this.totalTokens = 0,
+    this.totalOutputTokens = 0,
     this.azureTokens = 0,
+    this.azureOutputTokens = 0,
     this.geminiTokens = 0,
+    this.geminiOutputTokens = 0,
     this.totalEstimatedCost = 0.0,
     this.azureEstimatedCost = 0.0,
     this.geminiEstimatedCost = 0.0,
@@ -100,12 +112,19 @@ class UsageStatistics extends Equatable {
       totalWords: totalWords,
       totalCharacters: totalCharacters,
       totalTokens: totalTokens + newTokens,
+      totalOutputTokens: totalOutputTokens + event.outputTokens,
       azureTokens: event.provider == 'azure' 
           ? azureTokens + newTokens 
           : azureTokens,
+      azureOutputTokens: event.provider == 'azure'
+          ? azureOutputTokens + event.outputTokens
+          : azureOutputTokens,
       geminiTokens: event.provider == 'gemini' 
           ? geminiTokens + newTokens 
           : geminiTokens,
+      geminiOutputTokens: event.provider == 'gemini'
+          ? geminiOutputTokens + event.outputTokens
+          : geminiOutputTokens,
       totalEstimatedCost: totalEstimatedCost + event.estimatedCost,
       azureEstimatedCost: event.provider == 'azure' 
           ? azureEstimatedCost + event.estimatedCost 
@@ -130,8 +149,11 @@ class UsageStatistics extends Equatable {
     'totalWords': totalWords,
     'totalCharacters': totalCharacters,
     'totalTokens': totalTokens,
+    'totalOutputTokens': totalOutputTokens,
     'azureTokens': azureTokens,
+    'azureOutputTokens': azureOutputTokens,
     'geminiTokens': geminiTokens,
+    'geminiOutputTokens': geminiOutputTokens,
     'totalEstimatedCost': totalEstimatedCost,
     'azureEstimatedCost': azureEstimatedCost,
     'geminiEstimatedCost': geminiEstimatedCost,
@@ -157,8 +179,11 @@ class UsageStatistics extends Equatable {
       totalWords: json['totalWords'] as int? ?? 0,
       totalCharacters: json['totalCharacters'] as int? ?? 0,
       totalTokens: json['totalTokens'] as int? ?? 0,
+      totalOutputTokens: json['totalOutputTokens'] as int? ?? 0,
       azureTokens: json['azureTokens'] as int? ?? 0,
+      azureOutputTokens: json['azureOutputTokens'] as int? ?? 0,
       geminiTokens: json['geminiTokens'] as int? ?? 0,
+      geminiOutputTokens: json['geminiOutputTokens'] as int? ?? 0,
       totalEstimatedCost: json['totalEstimatedCost'] as double? ?? 0.0,
       azureEstimatedCost: json['azureEstimatedCost'] as double? ?? 0.0,
       geminiEstimatedCost: json['geminiEstimatedCost'] as double? ?? 0.0,
@@ -182,7 +207,8 @@ class UsageStatistics extends Equatable {
   @override
   List<Object?> get props => [
     totalRecordingTime, totalSessions, totalBlocks, totalWords,
-    totalCharacters, totalTokens, azureTokens, geminiTokens,
+    totalCharacters, totalTokens, totalOutputTokens,
+    azureTokens, azureOutputTokens, geminiTokens, geminiOutputTokens,
     totalEstimatedCost, azureEstimatedCost, geminiEstimatedCost,
     dailyStats, weeklyStats, monthlyStats, mostUsedMode,
     averageTokensPerMinute, averageWordsPerSession,

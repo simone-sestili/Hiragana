@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../../core/constants/app_constants.dart';
@@ -92,6 +93,8 @@ class LocalStorageService {
     }
     
     await _prefs.setString(_sessionsKey, jsonEncode(sessions.map((s) => s.toJson()).toList()));
+    // Fire-and-forget external backup
+    backupSessions();
   }
   
   Future<void> deleteSession(String id) async {
@@ -102,6 +105,7 @@ class LocalStorageService {
     final sessions = await getAllSessions();
     sessions.removeWhere((s) => s.id == id);
     await _prefs.setString(_sessionsKey, jsonEncode(sessions.map((s) => s.toJson()).toList()));
+    backupSessions();
   }
   
   // ══════════════════════════════════════════════════════════════════════════
@@ -187,6 +191,7 @@ class LocalStorageService {
   
   Future<void> saveStatistics(UsageStatistics statistics) async {
     await _prefs.setString(_statsKey, jsonEncode(statistics.toJson()));
+    backupStatistics();
   }
   
   Future<void> recordTokenUsage(TokenUsageEvent event) async {
@@ -197,5 +202,123 @@ class LocalStorageService {
     final stats = await getStatistics();
     final updated = stats.recordUsage(event);
     await saveStatistics(updated);
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // External Storage Backup (survives app uninstall)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  static const _externalDataFolder = 'data';
+  static const _sessionsBackupFile = 'sessions.json';
+  static const _statisticsBackupFile = 'statistics.json';
+
+  /// Get the external backup directory path from the settings storage path.
+  /// Returns null if no storage path is configured.
+  Future<Directory?> _getBackupDir() async {
+    final settings = await getSettings();
+    final storagePath = settings.storagePath;
+    if (storagePath == null || storagePath.isEmpty) return null;
+
+    final dir = Directory('$storagePath/$_externalDataFolder');
+    if (!await dir.exists()) {
+      await dir.create(recursive: true);
+    }
+    return dir;
+  }
+
+  /// Backup sessions to external storage.
+  Future<void> backupSessions() async {
+    try {
+      final dir = await _getBackupDir();
+      if (dir == null) return;
+
+      final json = _prefs.getString(_sessionsKey);
+      if (json == null) return;
+
+      final file = File('${dir.path}/$_sessionsBackupFile');
+      await file.writeAsString(json, flush: true);
+      BetterStackLogger.debug('Sessions backed up to external storage');
+    } catch (e) {
+      BetterStackLogger.error('Failed to backup sessions', data: {'error': e.toString()});
+    }
+  }
+
+  /// Backup statistics to external storage.
+  Future<void> backupStatistics() async {
+    try {
+      final dir = await _getBackupDir();
+      if (dir == null) return;
+
+      final json = _prefs.getString(_statsKey);
+      if (json == null) return;
+
+      final file = File('${dir.path}/$_statisticsBackupFile');
+      await file.writeAsString(json, flush: true);
+      BetterStackLogger.debug('Statistics backed up to external storage');
+    } catch (e) {
+      BetterStackLogger.error('Failed to backup statistics', data: {'error': e.toString()});
+    }
+  }
+
+  /// Backup both sessions and statistics.
+  Future<void> backupAll() async {
+    await Future.wait([backupSessions(), backupStatistics()]);
+  }
+
+  /// Try to restore sessions from external storage if SharedPreferences is empty.
+  /// Returns true if data was restored.
+  Future<bool> restoreSessionsIfNeeded() async {
+    // Only restore if SharedPreferences has no sessions
+    if (_prefs.containsKey(_sessionsKey)) return false;
+
+    try {
+      final dir = await _getBackupDir();
+      if (dir == null) return false;
+
+      final file = File('${dir.path}/$_sessionsBackupFile');
+      if (!await file.exists()) return false;
+
+      final json = await file.readAsString();
+      // Validate the JSON is a valid list
+      final list = jsonDecode(json) as List;
+      if (list.isEmpty) return false;
+
+      await _prefs.setString(_sessionsKey, json);
+      BetterStackLogger.info('Restored ${list.length} sessions from external backup');
+      return true;
+    } catch (e) {
+      BetterStackLogger.error('Failed to restore sessions', data: {'error': e.toString()});
+      return false;
+    }
+  }
+
+  /// Try to restore statistics from external storage if SharedPreferences is empty.
+  /// Returns true if data was restored.
+  Future<bool> restoreStatisticsIfNeeded() async {
+    if (_prefs.containsKey(_statsKey)) return false;
+
+    try {
+      final dir = await _getBackupDir();
+      if (dir == null) return false;
+
+      final file = File('${dir.path}/$_statisticsBackupFile');
+      if (!await file.exists()) return false;
+
+      final json = await file.readAsString();
+      // Validate
+      jsonDecode(json) as Map<String, dynamic>;
+
+      await _prefs.setString(_statsKey, json);
+      BetterStackLogger.info('Restored statistics from external backup');
+      return true;
+    } catch (e) {
+      BetterStackLogger.error('Failed to restore statistics', data: {'error': e.toString()});
+      return false;
+    }
+  }
+
+  /// Restore all data from external backup if needed.
+  Future<void> restoreAllIfNeeded() async {
+    await Future.wait([restoreSessionsIfNeeded(), restoreStatisticsIfNeeded()]);
   }
 }
