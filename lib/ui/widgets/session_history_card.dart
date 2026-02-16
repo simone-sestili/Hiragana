@@ -116,18 +116,19 @@ class SessionHistoryCard extends StatelessWidget {
                     ),
                     const SizedBox(width: 12),
                     
-                    // Block count
-                    _MetadataChip(
-                      icon: Icons.layers_outlined,
-                      label: '${session.blocks.length} blocks',
-                    ),
-                    const SizedBox(width: 12),
-                    
                     // Word count
                     _MetadataChip(
                       icon: Icons.text_fields,
                       label: '${session.totalWordCount} words',
                     ),
+                    const SizedBox(width: 12),
+                    
+                    // Output token count (if available)
+                    if (session.outputTokens > 0)
+                      _MetadataChip(
+                        icon: Icons.token_outlined,
+                        label: '${session.outputTokens} tokens',
+                      ),
                     
                     const Spacer(),
                     

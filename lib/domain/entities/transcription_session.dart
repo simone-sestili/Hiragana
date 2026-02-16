@@ -103,12 +103,20 @@ class TranscriptionSession extends Equatable {
     this.metadata,
   });
   
-  /// Total word count across all blocks
-  int get totalWordCount => blocks.fold(0, (sum, b) => sum + b.wordCount);
+  /// Total word count from raw transcription text
+  int get totalWordCount {
+    final text = rawTranscription;
+    if (text == null || text.isEmpty) return 0;
+    return text.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length;
+  }
   
-  /// Total character count across all blocks
-  int get totalCharacterCount => 
-      blocks.fold(0, (sum, b) => sum + b.characterCount);
+  /// Output tokens used in this session (from metadata)
+  int get outputTokens => metadata?['outputTokens'] as int? ?? 0;
+
+  /// Total character count from raw transcription text
+  int get totalCharacterCount {
+    return rawTranscription?.length ?? 0;
+  }
   
   /// Number of processed blocks
   int get processedBlockCount => 
