@@ -5,10 +5,24 @@ class TranscriptionResult {
   final String text;
   final Duration? duration;
   
+  /// Token usage from the API response
+  final int inputTokens;
+  final int outputTokens;
+  
   const TranscriptionResult({
     required this.text,
     this.duration,
+    this.inputTokens = 0,
+    this.outputTokens = 0,
   });
+  
+  int get totalTokens => inputTokens + outputTokens;
+  
+  /// Word count of the transcribed text
+  int get wordCount {
+    if (text.isEmpty) return 0;
+    return text.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length;
+  }
 }
 
 /// Abstract service interface for speech-to-text transcription.

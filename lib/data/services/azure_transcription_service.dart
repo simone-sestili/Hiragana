@@ -99,13 +99,29 @@ class AzureTranscriptionService implements TranscriptionService {
       final data = response.data as Map<String, dynamic>;
       final text = (data['text'] as String?)?.trim() ?? '';
 
+
+      // Parse token usage from API response
+      int inputTokens = 0;
+      int outputTokens = 0;
+      final usage = data['usage'] as Map<String, dynamic>?;
+      if (usage != null) {
+        inputTokens = usage['input_tokens'] as int? ?? 0;
+        outputTokens = usage['output_tokens'] as int? ?? 0;
+      }
+
       BetterStackLogger.info('Transcription successful!', data: {
         'text': text,
         'textLength': text.length,
         'processingTimeMs': stopwatch.elapsedMilliseconds,
+        'inputTokens': inputTokens,
+        'outputTokens': outputTokens,
       });
 
-      return Success(TranscriptionResult(text: text));
+      return Success(TranscriptionResult(
+        text: text,
+        inputTokens: inputTokens,
+        outputTokens: outputTokens,
+      ));
     } on DioException catch (e) {
       return Failure(_handleDioError(e));
     } catch (e) {
