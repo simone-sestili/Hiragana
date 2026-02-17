@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_typography.dart';
 import '../../domain/entities/audio_recording.dart';
@@ -11,6 +12,8 @@ import '../../domain/entities/transcription_session.dart';
 import '../../providers/settings_provider.dart';
 import '../../providers/session_providers.dart';
 import '../../providers/service_providers.dart';
+import '../../providers/statistics_providers.dart';
+import '../../core/constants/token_pricing.dart';
 import '../widgets/microphone_button.dart';
 import '../widgets/undo_toast.dart';
 import '../animations/animations.dart';
@@ -285,6 +288,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       final hasPermission = await recorder.requestPermission();
       if (hasPermission) {
         await recorder.startRecording();
+        // Enable wakelock if the setting is on
+        final keepAwake = ref.read(settingsProvider).keepScreenAwake;
+        if (keepAwake) {
+          WakelockPlus.enable();
+        }
       } else {
         BetterStackLogger.warn('Microphone permission denied');
         _showPermissionDeniedSnackBar();
@@ -304,6 +312,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   Future<void> _stopRecording() async {
     final recorder = ref.read(recordingProvider.notifier);
     
+    // Disable wakelock
+    WakelockPlus.disable();
+    
     // Set to processing state immediately to show spinner
     final recordingNotifier = ref.read(recordingProvider.notifier);
     recordingNotifier.setProcessing();
@@ -320,6 +331,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   
   Future<void> _deleteRecording() async {
     final recorder = ref.read(recordingProvider.notifier);
+    // Disable wakelock
+    WakelockPlus.disable();
     // Stop the recording but keep the file
     final recording = await recorder.stopRecording();
     
@@ -449,18 +462,40 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         settings.storagePath,
       );
 
+      // Calculate cost using token pricing config
+      final deploymentName = settings.azureDeploymentName ?? 'gpt-4o-transcribe';
+      final estimatedCost = TokenPricingConfig.calculateCost(
+        deploymentName: deploymentName,
+        inputTokens: transcription.inputTokens,
+        outputTokens: transcription.outputTokens,
+      );
 
       final updated = session.copyWith(
         status: SessionStatus.completed,
         rawTranscription: transcription.text,
+        totalTokensUsed: transcription.totalTokens,
+        estimatedCost: estimatedCost,
         updatedAt: DateTime.now(),
         metadata: {
           ...?session.metadata,
           if (transcriptPath != null) 'transcriptPath': transcriptPath,
+          'inputTokens': transcription.inputTokens,
+          'outputTokens': transcription.outputTokens,
         },
       );
       sessionNotifier.updateSession(updated);
       sessionsNotifier.updateSession(updated);
+      
+      // Update statistics
+      ref.read(statisticsProvider.notifier).addSession(
+        duration: recording.duration,
+        words: transcription.wordCount,
+        blocks: 0,
+        inputTokens: transcription.inputTokens,
+        outputTokens: transcription.outputTokens,
+        cost: estimatedCost,
+        provider: settings.selectedProvider,
+      );
       
       // Reset recording state to idle
       recordingNotifier.resetToIdle();
@@ -614,6 +649,9 @@ class _ActionButton extends StatelessWidget {
 }
 
 /// Beautiful bottom sheet to display transcription result
+/// 
+/// Uses a single copy button with inline feedback (check icon + "Copied!")
+/// matching the style used in the history detail dialog.
 class _TranscriptionResultSheet extends StatefulWidget {
   final String transcription;
 
@@ -654,6 +692,13 @@ class _TranscriptionResultSheetState extends State<_TranscriptionResultSheet>
         setState(() => _copied = false);
       }
     });
+  }
+
+  int get _wordCount {
+    return widget.transcription
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .length;
   }
 
   @override
@@ -732,7 +777,7 @@ class _TranscriptionResultSheetState extends State<_TranscriptionResultSheet>
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  '${widget.transcription.length} characters',
+                                  '$_wordCount words',
                                   style: AppTypography.bodySmall.copyWith(
                                     color: theme.colorScheme.onSurfaceVariant,
                                   ),
@@ -778,7 +823,7 @@ class _TranscriptionResultSheetState extends State<_TranscriptionResultSheet>
                             widget.transcription,
                             style: AppTypography.bodyLarge.copyWith(
                               color: theme.colorScheme.onSurface,
-                              height: 1.6,
+                              height: 1.4,
                             ),
                             onTap: _copyToClipboard,
                           ),
@@ -787,7 +832,7 @@ class _TranscriptionResultSheetState extends State<_TranscriptionResultSheet>
                     ),
                   ),
 
-                  // Action buttons
+                  // Single copy button with inline feedback
                   Padding(
                     padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
                     child: SlideTransition(
@@ -798,37 +843,29 @@ class _TranscriptionResultSheetState extends State<_TranscriptionResultSheet>
                         parent: _animationController,
                         curve: const Interval(0.4, 0.8, curve: Curves.easeOut),
                       )),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: () {
-                                Navigator.pop(context);
-                                // Navigate to history
-                              },
-                              icon: const Icon(Icons.history),
-                              label: const Text('View History'),
-                              style: OutlinedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(vertical: 16),
-                                side: BorderSide(
-                                  color: theme.colorScheme.outline.withValues(alpha: 0.5),
-                                ),
-                              ),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          onPressed: _copyToClipboard,
+                          icon: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 200),
+                            child: Icon(
+                              _copied ? Icons.check : Icons.copy,
+                              key: ValueKey(_copied),
                             ),
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: FilledButton.icon(
-                              onPressed: _copyToClipboard,
-                              icon: Icon(_copied ? Icons.check : Icons.copy),
-                              label: Text(_copied ? 'Copied!' : 'Copy'),
-                              style: FilledButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(vertical: 16),
-                                backgroundColor: _copied ? AppColors.success : AppColors.primaryLight,
-                              ),
+                          label: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 200),
+                            child: Text(
+                              _copied ? 'Copied!' : 'Copy Transcription',
+                              key: ValueKey(_copied),
                             ),
                           ),
-                        ],
+                          style: FilledButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            backgroundColor: _copied ? AppColors.success : AppColors.primaryLight,
+                          ),
+                        ),
                       ),
                     ),
                   ),
