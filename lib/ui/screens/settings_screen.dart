@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'dart:io';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_typography.dart';
@@ -44,6 +45,7 @@ class SettingsScreen extends ConsumerWidget {
           _buildStoragePath(settings, ref, theme),
           _buildHighQualityAudioToggle(settings, ref),
           _buildKeepScreenAwakeToggle(settings, ref),
+          _buildDeleteOldRecordings(ref, theme),
           
           // Feedback section
           _buildSectionHeader('Feedback', theme),
@@ -309,6 +311,132 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
   
+  Widget _buildDeleteOldRecordings(WidgetRef ref, ThemeData theme) {
+    return ListTile(
+      leading: Icon(Icons.delete_sweep_outlined, color: AppColors.warning),
+      title: const Text('Delete Old Recordings'),
+      subtitle: const Text('Remove audio files older than a chosen period'),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => _showDeleteOldRecordingsDialog(ref),
+    );
+  }
+
+  Future<void> _showDeleteOldRecordingsDialog(WidgetRef ref) async {
+    final context = ref.context;
+    int selectedDays = 30;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            return AlertDialog(
+              title: const Text('Delete Old Recordings'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Delete audio recording files older than:',
+                  ),
+                  const SizedBox(height: 16),
+                  ...([30, 60, 90].map((days) => RadioListTile<int>(
+                    title: Text('$days days'),
+                    value: days,
+                    groupValue: selectedDays,
+                    onChanged: (v) {
+                      if (v != null) setDialogState(() => selectedDays = v);
+                    },
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                  ))),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Only .m4a audio files will be deleted.\n'
+                    'Transcripts, sessions, and statistics are kept.',
+                    style: AppTypography.bodySmall.copyWith(
+                      color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(ctx, true),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.error,
+                  ),
+                  child: const Text('Delete'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    if (confirmed != true || !context.mounted) return;
+
+    try {
+      final settings = ref.read(settingsProvider);
+      final storagePath = settings.storagePath;
+      if (storagePath == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No storage path configured')),
+        );
+        return;
+      }
+
+      final recordingsDir = Directory('$storagePath/recordings');
+      if (!await recordingsDir.exists()) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No recordings folder found')),
+        );
+        return;
+      }
+
+      final cutoff = DateTime.now().subtract(Duration(days: selectedDays));
+      int deletedCount = 0;
+      int freedBytes = 0;
+
+      await for (final entity in recordingsDir.list()) {
+        if (entity is File && entity.path.toLowerCase().endsWith('.m4a')) {
+          final stat = await entity.stat();
+          if (stat.modified.isBefore(cutoff)) {
+            freedBytes += stat.size;
+            await entity.delete();
+            deletedCount++;
+          }
+        }
+      }
+
+      if (!context.mounted) return;
+      final freedMB = (freedBytes / (1024 * 1024)).toStringAsFixed(1);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            deletedCount > 0
+                ? 'Deleted $deletedCount file${deletedCount > 1 ? 's' : ''} (${freedMB} MB freed)'
+                : 'No recordings older than $selectedDays days found',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error deleting recordings: $e'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    }
+  }
+
   Widget _buildHapticFeedbackToggle(AppSettings settings, WidgetRef ref) {
     return SwitchListTile(
       secondary: const Icon(Icons.vibration),
@@ -344,10 +472,17 @@ class SettingsScreen extends ConsumerWidget {
   }
   
   Widget _buildVersionTile(ThemeData theme) {
-    return const ListTile(
-      leading: Icon(Icons.code),
-      title: Text('Version'),
-      subtitle: Text('1.0.0'),
+    return FutureBuilder<PackageInfo>(
+      future: PackageInfo.fromPlatform(),
+      builder: (context, snapshot) {
+        final info = snapshot.data;
+        final display = info?.version ?? '...';
+        return ListTile(
+          leading: const Icon(Icons.code),
+          title: const Text('Version'),
+          subtitle: Text(display),
+        );
+      },
     );
   }
 }
