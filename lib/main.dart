@@ -10,6 +10,7 @@ import 'domain/entities/app_settings.dart';
 import 'providers/settings_provider.dart';
 import 'providers/session_providers.dart';
 import 'providers/service_providers.dart';
+import 'providers/statistics_providers.dart';
 import 'data/storage/local_storage_service.dart';
 import 'ui/navigation/app_navigation.dart';
 
@@ -34,14 +35,21 @@ void main() async {
   // Initialize local storage and load persisted state
   final storageService = LocalStorageService();
   await storageService.init();
+
+  // Try to restore from external backup if SharedPreferences is empty
+  // (e.g. after app reinstall)
+  await storageService.restoreAllIfNeeded();
+
   final initialSettings = await storageService.getSettings();
   final initialSessions = await storageService.getAllSessions();
+  final initialStatistics = await storageService.getStatistics();
   
   BetterStackLogger.info('========== APPLICATION INITIALIZATION COMPLETE ==========', data: {
     'platform': Platform.operatingSystem,
     'version': Platform.operatingSystemVersion,
     'sessionsCount': initialSessions.length,
     'hasAzureConfig': initialSettings.azureApiKey?.isNotEmpty ?? false,
+    'totalTokens': initialStatistics.totalTokens,
   });
   
   runApp(
@@ -50,6 +58,7 @@ void main() async {
         localStorageProvider.overrideWithValue(storageService),
         settingsProvider.overrideWith(() => SettingsNotifier(initialSettings, storageService)),
         sessionsListProvider.overrideWith(() => SessionsListNotifier(initialSessions, storageService)),
+        statisticsProvider.overrideWith(() => StatisticsNotifier(initialStatistics)),
       ],
       child: const HiraganaApp(),
     ),
