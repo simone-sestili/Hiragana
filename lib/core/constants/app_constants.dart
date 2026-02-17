@@ -14,9 +14,6 @@ abstract final class AppConstants {
   /// Application tagline
   static const String tagline = 'Where raw thoughts become clear';
   
-  /// Version string
-  static const String version = '1.0.0';
-  
   /// Maximum recording duration in minutes
   static const int maxRecordingMinutes = 60;
   
