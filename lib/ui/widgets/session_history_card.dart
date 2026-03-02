@@ -45,10 +45,13 @@ class SessionHistoryCard extends StatelessWidget {
       },
       child: Card(
         margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        child: InkWell(
-          onTap: onTap,
-          onLongPress: onLongPress,
-          borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          children: [
+          InkWell(
+            onTap: onTap,
+            onLongPress: onLongPress,
+            borderRadius: BorderRadius.circular(16),
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -170,6 +173,27 @@ class SessionHistoryCard extends StatelessWidget {
             ),
           ),
         ),
+        // Transcribing overlay with spinner
+        if (session.status == SessionStatus.transcribing)
+          Positioned.fill(
+            child: Container(
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surface.withValues(alpha: 0.7),
+              ),
+              child: Center(
+                child: SizedBox(
+                  width: 28,
+                  height: 28,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 3,
+                    valueColor: AlwaysStoppedAnimation<Color>(AppColors.transcribing),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
       ),
     );
   }
