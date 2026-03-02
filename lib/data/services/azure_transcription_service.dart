@@ -83,6 +83,11 @@ class AzureTranscriptionService implements TranscriptionService {
       });
 
       final stopwatch = Stopwatch()..start();
+      // NOTE: Long recordings (>10 min) may produce truncated transcriptions
+      // due to the Azure OpenAI model's output token limit (e.g. 16384 tokens
+      // for gpt-4o-transcribe). This is an API-side limitation, not an internal
+      // audio segmentation issue. Consider splitting long files into chunks
+      // for complete transcription of very long recordings.
       final response = await _dio.post(
         url,
         data: formData,
