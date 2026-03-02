@@ -98,7 +98,7 @@ class PulseRingAnimation extends StatefulWidget {
     required this.size,
     required this.color,
     this.ringCount = 3,
-    this.duration = const Duration(milliseconds: 1500),
+    this.duration = const Duration(milliseconds: 5000),
     this.isActive = true,
   });
   

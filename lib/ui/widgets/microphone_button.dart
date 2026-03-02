@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../core/constants/app_colors.dart';
@@ -21,7 +22,7 @@ class MicrophoneButton extends StatelessWidget {
     required this.state,
     this.onTap,
     this.onLongPress,
-    this.size = 120,
+    this.size = 150,
     this.amplitudes = const [],
   });
   
@@ -186,58 +187,63 @@ class _CircularWaveformPainter extends CustomPainter {
       ..strokeWidth = 2
       ..strokeCap = StrokeCap.round;
     
-    final path = Path();
-    final segmentAngle = (2 * 3.14159) / amplitudes.length;
+    // Smooth the amplitudes with multiple passes of weighted moving average
+    final smoothed = _smoothAmplitudes(amplitudes, passes: 3);
     
-    for (var i = 0; i < amplitudes.length; i++) {
-      final angle = i * segmentAngle - 3.14159 / 2;
-      final amplitude = amplitudes[i];
+    final segmentAngle = (2 * math.pi) / smoothed.length;
+    
+    // Calculate all points on the circle
+    final points = <Offset>[];
+    for (var i = 0; i < smoothed.length; i++) {
+      final angle = i * segmentAngle - math.pi / 2;
+      final amplitude = smoothed[i];
       final radius = baseRadius + (amplitude * 15);
       
-      final x = center.dx + radius * cos(angle);
-      final y = center.dy + radius * sin(angle);
-      
-      if (i == 0) {
-        path.moveTo(x, y);
-      } else {
-        path.lineTo(x, y);
-      }
+      final x = center.dx + radius * math.cos(angle);
+      final y = center.dy + radius * math.sin(angle);
+      points.add(Offset(x, y));
     }
     
-    path.close();
+    if (points.length < 2) return;
+    
+    // Draw smooth closed path using Catmull-Rom → cubic Bézier conversion
+    final path = Path();
+    path.moveTo(points[0].dx, points[0].dy);
+    
+    for (var i = 0; i < points.length; i++) {
+      final p0 = points[(i - 1 + points.length) % points.length];
+      final p1 = points[i];
+      final p2 = points[(i + 1) % points.length];
+      final p3 = points[(i + 2) % points.length];
+      
+      // Catmull-Rom to cubic bezier control points
+      final cp1 = Offset(
+        p1.dx + (p2.dx - p0.dx) / 6,
+        p1.dy + (p2.dy - p0.dy) / 6,
+      );
+      final cp2 = Offset(
+        p2.dx - (p3.dx - p1.dx) / 6,
+        p2.dy - (p3.dy - p1.dy) / 6,
+      );
+      
+      path.cubicTo(cp1.dx, cp1.dy, cp2.dx, cp2.dy, p2.dx, p2.dy);
+    }
+    
     canvas.drawPath(path, paint);
   }
   
-  double cos(double angle) => 
-      (angle * 180 / 3.14159).abs() < 90 ? 
-      _cos(angle) : _cos(angle);
-  
-  double sin(double angle) => _sin(angle);
-  
-  double _cos(double radians) {
-    const pi = 3.14159265359;
-    radians = radians % (2 * pi);
-    if (radians < 0) radians += 2 * pi;
-    
-    // Taylor series approximation
-    double result = 1.0;
-    double term = 1.0;
-    for (int i = 1; i <= 10; i++) {
-      term *= -radians * radians / ((2 * i - 1) * (2 * i));
-      result += term;
-    }
-    return result;
-  }
-  
-  double _sin(double radians) {
-    const pi = 3.14159265359;
-    radians = radians % (2 * pi);
-    
-    double result = radians;
-    double term = radians;
-    for (int i = 1; i <= 10; i++) {
-      term *= -radians * radians / ((2 * i) * (2 * i + 1));
-      result += term;
+  /// Smooth amplitudes using weighted moving average (circular buffer)
+  List<double> _smoothAmplitudes(List<double> amps, {int passes = 3}) {
+    var result = List<double>.from(amps);
+    for (var pass = 0; pass < passes; pass++) {
+      final smoothed = List<double>.from(result);
+      for (var i = 0; i < result.length; i++) {
+        final prev = result[(i - 1 + result.length) % result.length];
+        final curr = result[i];
+        final next = result[(i + 1) % result.length];
+        smoothed[i] = (prev + curr * 2 + next) / 4;
+      }
+      result = smoothed;
     }
     return result;
   }
