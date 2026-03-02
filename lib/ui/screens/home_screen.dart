@@ -235,7 +235,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         _ActionButton(
           icon: Icons.stop_rounded,
           label: 'Stop',
-          color: AppColors.success,
+          color: AppColors.transcribing,
           onTap: () => _stopRecording(),
         ),
         const SizedBox(width: 32),
@@ -687,9 +687,10 @@ class _TranscriptionResultSheetState extends State<_TranscriptionResultSheet>
     setState(() => _copied = true);
     HapticFeedback.mediumImpact();
     
-    Future.delayed(const Duration(seconds: 2), () {
+    // Auto-dismiss after brief visual feedback
+    Future.delayed(const Duration(milliseconds: 600), () {
       if (mounted) {
-        setState(() => _copied = false);
+        Navigator.pop(context);
       }
     });
   }
@@ -712,8 +713,10 @@ class _TranscriptionResultSheetState extends State<_TranscriptionResultSheet>
         onTap: () {}, // Prevent dismissal when tapping content
         child: DraggableScrollableSheet(
           initialChildSize: 0.7,
-          minChildSize: 0.5,
+          minChildSize: 0.25,
           maxChildSize: 0.95,
+          snap: true,
+          snapSizes: const [0.5, 0.7],
           builder: (context, scrollController) {
             return Container(
               padding: EdgeInsets.only(bottom: 24),
@@ -825,7 +828,6 @@ class _TranscriptionResultSheetState extends State<_TranscriptionResultSheet>
                               color: theme.colorScheme.onSurface,
                               height: 1.4,
                             ),
-                            onTap: _copyToClipboard,
                           ),
                         ),
                       ),

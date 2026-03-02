@@ -267,28 +267,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       return;
     }
     
-    showGeneralDialog(
+    showModalBottomSheet(
       context: context,
-      barrierDismissible: true,
-      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-      transitionDuration: const Duration(milliseconds: 300),
-      pageBuilder: (context, animation, secondaryAnimation) {
-        return _TranscriptionDetailDialog(
-          session: session,
-          transcription: transcription,
-        );
-      },
-      transitionBuilder: (context, animation, secondaryAnimation, child) {
-        return FadeTransition(
-          opacity: animation,
-          child: ScaleTransition(
-            scale: Tween<double>(begin: 0.8, end: 1.0).animate(
-              CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
-            ),
-            child: child,
-          ),
-        );
-      },
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => _TranscriptionDetailSheet(
+        session: session,
+        transcription: transcription,
+      ),
     );
   }
   
@@ -689,30 +675,51 @@ enum _HistoryFilter {
   thisMonth,
 }
 
-/// Transcription detail dialog with improved copy button and word count
-class _TranscriptionDetailDialog extends StatefulWidget {
+/// Bottom sheet to display transcription detail (unified style with home page)
+class _TranscriptionDetailSheet extends StatefulWidget {
   final TranscriptionSession session;
   final String transcription;
 
-  const _TranscriptionDetailDialog({
+  const _TranscriptionDetailSheet({
     required this.session,
     required this.transcription,
   });
 
   @override
-  State<_TranscriptionDetailDialog> createState() => _TranscriptionDetailDialogState();
+  State<_TranscriptionDetailSheet> createState() => _TranscriptionDetailSheetState();
 }
 
-class _TranscriptionDetailDialogState extends State<_TranscriptionDetailDialog> {
+class _TranscriptionDetailSheetState extends State<_TranscriptionDetailSheet>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _animationController;
   bool _copied = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _animationController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 800),
+    );
+    _animationController.forward();
+  }
+
+  @override
+  void dispose() {
+    _animationController.dispose();
+    super.dispose();
+  }
 
   void _copyToClipboard() {
     Clipboard.setData(ClipboardData(text: widget.transcription));
-    HapticFeedback.mediumImpact();
     setState(() => _copied = true);
-    
-    Future.delayed(const Duration(seconds: 2), () {
-      if (mounted) setState(() => _copied = false);
+    HapticFeedback.mediumImpact();
+
+    // Auto-dismiss after brief visual feedback
+    Future.delayed(const Duration(milliseconds: 600), () {
+      if (mounted) {
+        Navigator.pop(context);
+      }
     });
   }
 
@@ -726,105 +733,165 @@ class _TranscriptionDetailDialogState extends State<_TranscriptionDetailDialog> 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    
-    return Dialog(
-      insetPadding: const EdgeInsets.all(24),
-      backgroundColor: theme.colorScheme.surface,
-      child: Container(
-        constraints: const BoxConstraints(maxHeight: 700),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Header
-            Padding(
-              padding: const EdgeInsets.all(20),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          widget.session.title,
-                          style: AppTypography.titleLarge.copyWith(
-                            color: theme.colorScheme.onSurface,
-                            fontWeight: FontWeight.w600,
-                          ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '$_wordCount words',
-                          style: AppTypography.bodySmall.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close),
+
+    return GestureDetector(
+      onTap: () => Navigator.pop(context),
+      behavior: HitTestBehavior.opaque,
+      child: GestureDetector(
+        onTap: () {}, // Prevent dismissal when tapping content
+        child: DraggableScrollableSheet(
+          initialChildSize: 0.7,
+          minChildSize: 0.25,
+          maxChildSize: 0.95,
+          snap: true,
+          snapSizes: const [0.5, 0.7],
+          builder: (context, scrollController) {
+            return Container(
+              padding: const EdgeInsets.only(bottom: 24),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surface,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.3),
+                    blurRadius: 24,
+                    offset: const Offset(0, -4),
                   ),
                 ],
               ),
-            ),
-            const Divider(height: 1),
-            // Transcription content with reduced line height
-            Expanded(
-              child: Container(
-                width: double.infinity,
-                margin: const EdgeInsets.all(20),
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: theme.colorScheme.outline.withValues(alpha: 0.2),
-                  ),
-                ),
-                child: SingleChildScrollView(
-                  child: SelectableText(
-                    widget.transcription,
-                    style: AppTypography.bodyLarge.copyWith(
-                      color: theme.colorScheme.onSurface,
-                      height: 1.4, // Reduced from 1.6
+              child: Column(
+                children: [
+                  // Handle bar
+                  Container(
+                    margin: const EdgeInsets.only(top: 12, bottom: 8),
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
+                      borderRadius: BorderRadius.circular(2),
                     ),
                   ),
-                ),
+
+                  // Header
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+                    child: FadeTransition(
+                      opacity: CurvedAnimation(
+                        parent: _animationController,
+                        curve: const Interval(0.0, 0.4, curve: Curves.easeOut),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  widget.session.title,
+                                  style: AppTypography.titleLarge.copyWith(
+                                    color: theme.colorScheme.onSurface,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  '$_wordCount words',
+                                  style: AppTypography.bodySmall.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: () => Navigator.pop(context),
+                            icon: Icon(
+                              Icons.close,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  const Divider(height: 1),
+
+                  // Transcription content
+                  Expanded(
+                    child: FadeTransition(
+                      opacity: CurvedAnimation(
+                        parent: _animationController,
+                        curve: const Interval(0.2, 0.6, curve: Curves.easeOut),
+                      ),
+                      child: Container(
+                        width: double.infinity,
+                        margin: const EdgeInsets.all(24),
+                        padding: const EdgeInsets.all(20),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: theme.colorScheme.outline.withValues(alpha: 0.2),
+                          ),
+                        ),
+                        child: SingleChildScrollView(
+                          controller: scrollController,
+                          child: SelectableText(
+                            widget.transcription,
+                            style: AppTypography.bodyLarge.copyWith(
+                              color: theme.colorScheme.onSurface,
+                              height: 1.4,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  // Copy button with auto-dismiss
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
+                    child: SlideTransition(
+                      position: Tween<Offset>(
+                        begin: const Offset(0, 0.5),
+                        end: Offset.zero,
+                      ).animate(CurvedAnimation(
+                        parent: _animationController,
+                        curve: const Interval(0.4, 0.8, curve: Curves.easeOut),
+                      )),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          onPressed: _copyToClipboard,
+                          icon: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 200),
+                            child: Icon(
+                              _copied ? Icons.check : Icons.copy,
+                              key: ValueKey(_copied),
+                            ),
+                          ),
+                          label: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 200),
+                            child: Text(
+                              _copied ? 'Copied!' : 'Copy Transcription',
+                              key: ValueKey(_copied),
+                            ),
+                          ),
+                          style: FilledButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            backgroundColor: _copied ? AppColors.success : AppColors.primaryLight,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ),
-            const Divider(height: 1),
-            // Copy button with inline feedback (same style as history)
-            Padding(
-              padding: const EdgeInsets.all(20),
-              child: SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: _copyToClipboard,
-                  icon: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 200),
-                    child: Icon(
-                      _copied ? Icons.check : Icons.copy,
-                      key: ValueKey(_copied),
-                    ),
-                  ),
-                  label: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 200),
-                    child: Text(
-                      _copied ? 'Copied!' : 'Copy Transcription',
-                      key: ValueKey(_copied),
-                    ),
-                  ),
-                  style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    backgroundColor: _copied ? AppColors.success : AppColors.primaryLight,
-                  ),
-                ),
-              ),
-            ),
-          ],
+            );
+          },
         ),
       ),
     );
