@@ -30,11 +30,15 @@ abstract class TranscriptionService {
   /// Whether streaming transcription is supported
   bool get supportsStreaming;
   
-  /// Transcribes an audio file
+  /// Transcribes an audio file.
+  ///
+  /// [audioDuration] is optional but enables automatic chunking for
+  /// services that have a maximum file-length limitation.
   Future<Result<TranscriptionResult, TranscriptionError>> transcribeFile(
     String filePath, {
     String? languageCode,
     bool detectLanguage = true,
+    Duration? audioDuration,
   });
   
   /// Transcribes audio data directly
