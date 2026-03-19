@@ -1,9 +1,12 @@
 import 'dart:async';
 import 'dart:io';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:just_audio/just_audio.dart' as ja;
 import 'package:path_provider/path_provider.dart';
+import 'package:uuid/uuid.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_typography.dart';
@@ -255,17 +258,50 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       opacity: recordingState.isRecording ? 0.0 : 1.0,
       duration: const Duration(milliseconds: 300),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 24, 24, 140),
-        child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 500),
-          child: Text(
-            _tips[_currentTip],
-            key: ValueKey(_currentTip),
-            style: AppTypography.bodyMedium.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+        padding: const EdgeInsets.fromLTRB(24, 16, 24, 150),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 500),
+              child: Text(
+                _tips[_currentTip],
+                key: ValueKey(_currentTip),
+                style: AppTypography.bodyMedium.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                textAlign: TextAlign.center,
+              ),
             ),
-            textAlign: TextAlign.center,
-          ),
+            const SizedBox(height: 16),
+            Opacity(
+              opacity: recordingState.isIdle ? 1.0 : 0.35,
+              child: InkWell(
+                onTap: recordingState.isIdle ? _handleFileUpload : null,
+                borderRadius: BorderRadius.circular(8),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.file_upload_outlined,
+                        size: 18,
+                        color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Upload an audio file',
+                        style: AppTypography.bodySmall.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -448,6 +484,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       recording.filePath,
       languageCode: settings.languageCode,
       detectLanguage: true,
+      audioDuration: recording.duration,
     );
 
     
@@ -522,6 +559,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       
       // Reset recording state to idle
       recordingNotifier.resetToIdle();
+
+      if (mounted) {
+        _showErrorDialog(
+          'Transcription Failed',
+          error?.message ?? 'An unknown error occurred during transcription.',
+        );
+      }
     }
   }
 
@@ -588,6 +632,128 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     return '${directory.path}/Recordings/Hiragana';
   }
   
+  // ── File upload ──────────────────────────────────────────────────────
+
+  Future<void> _handleFileUpload() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.audio,
+      );
+
+      if (result == null || result.files.isEmpty) return; // user cancelled
+      final picked = result.files.single;
+
+      if (picked.path == null) {
+        _showErrorSnackBar('Could not access the selected file.');
+        return;
+      }
+
+      final sourceFile = File(picked.path!);
+      if (!await sourceFile.exists()) {
+        _showErrorSnackBar('The selected file does not exist.');
+        return;
+      }
+
+      // Validate it's a readable audio file by probing its duration
+      final player = ja.AudioPlayer();
+      Duration audioDuration;
+      try {
+        final dur = await player.setFilePath(sourceFile.path);
+        if (dur == null || dur.inMilliseconds <= 0) {
+          _showErrorSnackBar('The file does not appear to be a valid audio file.');
+          return;
+        }
+        audioDuration = dur;
+      } catch (_) {
+        _showErrorSnackBar('Unable to read the audio file. The format may not be supported.');
+        return;
+      } finally {
+        await player.dispose();
+      }
+
+      // Show processing state immediately so the user sees the spinner
+      final recordingNotifier = ref.read(recordingProvider.notifier);
+      recordingNotifier.setProcessing();
+
+      // Copy to the recordings folder so it lives alongside recorded files
+      final settings = ref.read(settingsProvider);
+      final basePath = await _resolveBasePath(settings.storagePath);
+      if (basePath == null) {
+        _showErrorSnackBar('Storage is not available.');
+        return;
+      }
+
+      final recordingsDir = Directory('$basePath/recordings');
+      if (!await recordingsDir.exists()) {
+        await recordingsDir.create(recursive: true);
+      }
+
+      final ext = picked.extension ?? 'm4a';
+      final ts = DateTime.now();
+      final destName =
+          '${ts.year}${ts.month.toString().padLeft(2, '0')}${ts.day.toString().padLeft(2, '0')}'
+          '_${ts.hour.toString().padLeft(2, '0')}${ts.minute.toString().padLeft(2, '0')}'
+          '${ts.second.toString().padLeft(2, '0')}_imported.$ext';
+      final destPath = '${recordingsDir.path}/$destName';
+      await sourceFile.copy(destPath);
+
+      final fileSize = await File(destPath).length();
+
+      final recording = AudioRecording(
+        id: const Uuid().v4(),
+        filePath: destPath,
+        duration: audioDuration,
+        fileSizeBytes: fileSize,
+        sampleRate: 44100,
+        channels: 1,
+        bitDepth: 16,
+        format: ext,
+        createdAt: ts,
+      );
+
+      await _processRecording(recording);
+    } catch (e) {
+      BetterStackLogger.error('File upload failed', data: {'error': e.toString()});
+      ref.read(recordingProvider.notifier).resetToIdle();
+      if (mounted) {
+        _showErrorDialog(
+          'Import Failed',
+          'Something went wrong while importing the file.\n\n${e.toString()}',
+        );
+      }
+    }
+  }
+
+  void _showErrorSnackBar(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        duration: const Duration(seconds: 3),
+        backgroundColor: AppColors.error,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  void _showErrorDialog(String title, String message) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: SingleChildScrollView(
+          child: Text(message),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _showPermissionDeniedSnackBar() {
     BetterStackLogger.warn('Showing permission denied snackbar');
     ScaffoldMessenger.of(context).showSnackBar(

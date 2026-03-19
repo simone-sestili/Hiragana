@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import '../../core/utils/app_error.dart';
 import '../../core/utils/result.dart';
 import '../../core/logging/betterstack_logger.dart';
+import '../../data/audio/audio_chunker.dart';
 import '../../domain/services/transcription_service.dart';
 
 /// Azure OpenAI transcription service implementation.
@@ -36,11 +37,13 @@ class AzureTranscriptionService implements TranscriptionService {
     String filePath, {
     String? languageCode,
     bool detectLanguage = true,
+    Duration? audioDuration,
   }) async {
     BetterStackLogger.info('___Starting transcription___', data: {
       'filePath': filePath,
       'languageCode': languageCode,
       'detectLanguage': detectLanguage,
+      'audioDuration': audioDuration?.inSeconds,
       'endpoint': _endpoint ?? "",
       'hasApiKey': _apiKey?.isNotEmpty ?? false,
       'deploymentName': _deploymentName ?? "",
@@ -55,12 +58,79 @@ class AzureTranscriptionService implements TranscriptionService {
 
     final file = File(filePath);
     if (!await file.exists()) {
-      BetterStackLogger.error('Audio file not found', data: {
-        'filePath': filePath,
-      });
+      BetterStackLogger.error('Audio file not found', data: {'filePath': filePath});
       return Failure(TranscriptionError.failed(details: 'Audio file not found.'));
     }
 
+    // ── Chunk long recordings to work around the ~10 min API limit ────
+    List<String> chunkPaths;
+    bool didChunk = false;
+    try {
+      chunkPaths = await AudioChunker.splitIfNeeded(
+        filePath: filePath,
+        duration: audioDuration ?? Duration.zero,
+      );
+      didChunk = chunkPaths.length > 1;
+    } catch (e) {
+      BetterStackLogger.error('Audio chunking failed', data: {'error': e.toString()});
+      return Failure(TranscriptionError.failed(details: 'Failed to prepare audio: $e'));
+    }
+
+    // ── Transcribe each chunk and aggregate ───────────────────────────
+    final textParts = <String>[];
+    int totalInputTokens = 0;
+    int totalOutputTokens = 0;
+
+    try {
+      for (int i = 0; i < chunkPaths.length; i++) {
+        if (didChunk) {
+          BetterStackLogger.info('Transcribing chunk ${i + 1}/${chunkPaths.length}');
+        }
+
+        final result = await _transcribeSingleFile(
+          chunkPaths[i],
+          languageCode: languageCode,
+          detectLanguage: detectLanguage,
+        );
+
+        if (result.isFailure) {
+          return result; // propagate the first error
+        }
+
+        final tr = result.valueOrNull!;
+        textParts.add(tr.text);
+        totalInputTokens += tr.inputTokens;
+        totalOutputTokens += tr.outputTokens;
+      }
+    } finally {
+      if (didChunk) {
+        await AudioChunker.cleanupChunks(chunkPaths);
+      }
+    }
+
+    final fullText = textParts.join(' ');
+
+    BetterStackLogger.info('Transcription complete', data: {
+      'chunks': chunkPaths.length,
+      'textLength': fullText.length,
+      'totalInputTokens': totalInputTokens,
+      'totalOutputTokens': totalOutputTokens,
+    });
+
+    return Success(TranscriptionResult(
+      text: fullText,
+      inputTokens: totalInputTokens,
+      outputTokens: totalOutputTokens,
+    ));
+  }
+
+  /// Transcribes a single audio file (no chunking).
+  Future<Result<TranscriptionResult, TranscriptionError>> _transcribeSingleFile(
+    String filePath, {
+    String? languageCode,
+    bool detectLanguage = true,
+  }) async {
+    final file = File(filePath);
     try {
       final apiVersion = _apiVersion?.isNotEmpty == true ? _apiVersion! : '2024-06-01';
       final url = '$_endpoint/openai/deployments/$_deploymentName/audio/transcriptions?api-version=$apiVersion';
@@ -83,18 +153,11 @@ class AzureTranscriptionService implements TranscriptionService {
       });
 
       final stopwatch = Stopwatch()..start();
-      // NOTE: Long recordings (>10 min) may produce truncated transcriptions
-      // due to the Azure OpenAI model's output token limit (e.g. 16384 tokens
-      // for gpt-4o-transcribe). This is an API-side limitation, not an internal
-      // audio segmentation issue. Consider splitting long files into chunks
-      // for complete transcription of very long recordings.
       final response = await _dio.post(
         url,
         data: formData,
         options: Options(
-          headers: {
-            'api-key': _apiKey,
-          },
+          headers: {'api-key': _apiKey},
           contentType: 'multipart/form-data',
         ),
       );
@@ -114,8 +177,7 @@ class AzureTranscriptionService implements TranscriptionService {
         outputTokens = usage['output_tokens'] as int? ?? 0;
       }
 
-      BetterStackLogger.info('Transcription successful!', data: {
-        'text': text,
+      BetterStackLogger.info('Chunk transcription successful', data: {
         'textLength': text.length,
         'processingTimeMs': stopwatch.elapsedMilliseconds,
         'inputTokens': inputTokens,
