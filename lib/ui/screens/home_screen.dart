@@ -256,7 +256,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   
   Widget _buildBottomSection(ThemeData theme, LiveRecordingState recordingState) {
     return AnimatedOpacity(
-      opacity: recordingState.isRecording ? 0.0 : 1.0,
+      opacity: recordingState.isIdle ? 1.0 : 0.0,
       duration: const Duration(milliseconds: 300),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(24, 16, 24, 150),
