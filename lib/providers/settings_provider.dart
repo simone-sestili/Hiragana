@@ -101,6 +101,11 @@ class SettingsNotifier extends Notifier<AppSettings> {
     state = state.copyWith(storagePath: path);
     _persist();
   }
+
+  void updateTelegramChatId(String chatId) {
+    state = state.copyWith(telegramChatId: chatId.trim());
+    _persist();
+  }
   
   void loadSettings(AppSettings settings) {
     state = settings;

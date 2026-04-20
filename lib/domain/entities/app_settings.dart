@@ -60,6 +60,10 @@ class AppSettings extends Equatable {
   
   /// High quality audio recording
   final bool highQualityAudio;
+
+  /// Telegram chat ID for sending transcriptions.
+  /// The user must set this from the Settings screen.
+  final String? telegramChatId;
   
   const AppSettings({
     this.themeMode = AppThemeMode.dark,
@@ -78,6 +82,7 @@ class AppSettings extends Equatable {
     this.hapticFeedbackEnabled = true,
     this.keepScreenAwake = true,
     this.highQualityAudio = true,
+    this.telegramChatId,
   });
   
   /// Default settings factory
@@ -116,6 +121,7 @@ class AppSettings extends Equatable {
     'hapticFeedbackEnabled': hapticFeedbackEnabled,
     'keepScreenAwake': keepScreenAwake,
     'highQualityAudio': highQualityAudio,
+    'telegramChatId': telegramChatId,
   };
   
   /// JSON deserialization
@@ -143,6 +149,7 @@ class AppSettings extends Equatable {
       hapticFeedbackEnabled: json['hapticFeedbackEnabled'] as bool? ?? true,
       keepScreenAwake: json['keepScreenAwake'] as bool? ?? true,
       highQualityAudio: json['highQualityAudio'] as bool? ?? true,
+      telegramChatId: json['telegramChatId'] as String?,
     );
   }
   
@@ -163,6 +170,7 @@ class AppSettings extends Equatable {
     bool? hapticFeedbackEnabled,
     bool? keepScreenAwake,
     bool? highQualityAudio,
+    String? telegramChatId,
   }) {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
@@ -181,6 +189,7 @@ class AppSettings extends Equatable {
       hapticFeedbackEnabled: hapticFeedbackEnabled ?? this.hapticFeedbackEnabled,
       keepScreenAwake: keepScreenAwake ?? this.keepScreenAwake,
       highQualityAudio: highQualityAudio ?? this.highQualityAudio,
+      telegramChatId: telegramChatId ?? this.telegramChatId,
     );
   }
   
@@ -190,5 +199,6 @@ class AppSettings extends Equatable {
     onboardingComplete, azureApiKey, azureEndpoint, azureDeploymentName,
     azureApiVersion, geminiApiKey, storagePath, autoSimplify, showRawTextByDefault,
     hapticFeedbackEnabled, keepScreenAwake, highQualityAudio,
+    telegramChatId,
   ];
 }

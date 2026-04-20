@@ -1,6 +1,9 @@
 # AI
 .skills/
 
+# Telegram bot token — keep out of version control
+lib/core/constants/telegram_config.dart
+
 # Miscellaneous
 *.class
 *.log
