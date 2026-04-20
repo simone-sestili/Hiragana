@@ -2,7 +2,7 @@ name: hiragana
 description: "Voice-first thinking tool - Where raw thoughts become clear"
 publish_to: 'none'
 
-version: 1.2.0+4
+version: 1.3.0+5
 
 environment:
   sdk: ^3.10.8

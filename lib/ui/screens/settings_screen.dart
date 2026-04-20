@@ -34,6 +34,10 @@ class SettingsScreen extends ConsumerWidget {
           _buildProviderSelector(settings, ref, theme),
           _buildAzureSettings(settings, ref, theme),
           _buildGeminiSettings(settings, ref, theme),
+
+          // Notifications section
+          _buildSectionHeader('Notifications', theme),
+          _buildTelegramSettings(settings, ref, theme),
           
           // Processing section
           _buildSectionHeader('Processing', theme),
@@ -50,7 +54,7 @@ class SettingsScreen extends ConsumerWidget {
           // Feedback section
           _buildSectionHeader('Feedback', theme),
           _buildHapticFeedbackToggle(settings, ref),
-          
+
           // About section
           _buildSectionHeader('About', theme),
           _buildAboutTile(theme),
@@ -449,6 +453,24 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
   
+  Widget _buildTelegramSettings(AppSettings settings, WidgetRef ref, ThemeData theme) {
+    return ExpansionTile(
+      leading: const Icon(Icons.send_rounded),
+      title: const Text('Telegram'),
+      subtitle: Text(
+        settings.telegramChatId?.isNotEmpty == true
+            ? 'Chat ID configured'
+            : 'Not configured',
+        style: TextStyle(
+          color: settings.telegramChatId?.isNotEmpty == true
+              ? AppColors.success
+              : theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
+      children: [_TelegramConfigForm(settings: settings)],
+    );
+  }
+
   Widget _buildAboutTile(ThemeData theme) {
     return ListTile(
       leading: const Icon(Icons.info_outline),
@@ -653,3 +675,167 @@ class _GeminiConfigFormState extends ConsumerState<_GeminiConfigForm> {
     );
   }
 }
+
+// ── Telegram configuration form ───────────────────────────────────────────
+
+class _TelegramConfigForm extends ConsumerStatefulWidget {
+  const _TelegramConfigForm({required this.settings});
+
+  final AppSettings settings;
+
+  @override
+  ConsumerState<_TelegramConfigForm> createState() => _TelegramConfigFormState();
+}
+
+class _TelegramConfigFormState extends ConsumerState<_TelegramConfigForm> {
+  late TextEditingController _chatIdController;
+  bool _showHelp = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _chatIdController =
+        TextEditingController(text: widget.settings.telegramChatId ?? '');
+  }
+
+  @override
+  void didUpdateWidget(_TelegramConfigForm oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.settings.telegramChatId != oldWidget.settings.telegramChatId) {
+      _chatIdController.text = widget.settings.telegramChatId ?? '';
+    }
+  }
+
+  @override
+  void dispose() {
+    _chatIdController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextField(
+            controller: _chatIdController,
+            decoration: const InputDecoration(
+              labelText: 'Telegram Chat ID',
+              helperText: 'Il tuo ID numerico Telegram personale',
+              prefixIcon: Icon(Icons.tag),
+            ),
+            keyboardType: TextInputType.number,
+            onChanged: (value) {
+              ref.read(settingsProvider.notifier).updateTelegramChatId(value);
+            },
+          ),
+          const SizedBox(height: 12),
+
+          // Help toggle
+          GestureDetector(
+            onTap: () => setState(() => _showHelp = !_showHelp),
+            child: Row(
+              children: [
+                Icon(
+                  _showHelp
+                      ? Icons.expand_less_rounded
+                      : Icons.help_outline_rounded,
+                  size: 18,
+                  color: AppColors.primaryLight,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  'Come trovo il mio Chat ID?',
+                  style: AppTypography.labelSmall.copyWith(
+                    color: AppColors.primaryLight,
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          if (_showHelp) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: theme.colorScheme.outline.withValues(alpha: 0.2),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Come trovare il tuo Telegram Chat ID',
+                    style: AppTypography.labelMedium.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: theme.colorScheme.onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  _helpStep('1', 'Apri Telegram e cerca il bot @userinfobot'),
+                  _helpStep('2', 'Invia qualsiasi messaggio al bot (es. /start)'),
+                  _helpStep('3', 'Il bot risponde con il tuo ID numerico nel campo "Id:"'),
+                  _helpStep('4', 'Copia quel numero e incollalo nel campo qui sopra'),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Il tuo Chat ID è un numero, es. 123456789',
+                    style: AppTypography.bodySmall.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _helpStep(String number, String text) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 20,
+            height: 20,
+            decoration: BoxDecoration(
+              color: AppColors.primaryLight.withValues(alpha: 0.15),
+              shape: BoxShape.circle,
+            ),
+            child: Center(
+              child: Text(
+                number,
+                style: AppTypography.labelSmall.copyWith(
+                  color: AppColors.primaryLight,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              style: AppTypography.bodySmall.copyWith(
+                color: theme.colorScheme.onSurface,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+

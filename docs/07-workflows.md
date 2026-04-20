@@ -418,3 +418,64 @@ WidgetsFlutterBinding.ensureInitialized()
 └─▶  runApp(ProviderScope(overrides: [pre-loaded state], child: HiraganaApp()))
        No loading spinner needed — all data available before first frame
 ```
+
+---
+
+## 9. Send to Telegram workflow
+
+Available in two places: the transcription result sheet that appears immediately after a recording is processed, and the session detail sheet opened from the History screen. Implemented in the `_sendToTelegram()` method of each sheet's state class, calling [`telegram_service.dart`](../lib/data/services/telegram_service.dart).
+
+```
+User taps "Telegram" button in the transcription result sheet or history detail sheet
+│
+├─▶  Guard: widget.telegramChatId is null or empty?
+│      YES → _telegramError set to "Configura il tuo Telegram Chat ID"
+│             Inline error message shown below buttons
+│             Stop here
+│
+├─▶  _sendingTelegram = true  (button shows spinner, "Invio...")
+│
+└─▶  TelegramService.sendTranscription(chatId, transcription, sessionTitle?, wordCount?, recordedAt?)
+       │
+       ├─▶  _isConfigured(chatId)
+       │      Check TelegramConfig.botToken ≠ placeholder
+       │      Check chatId.trim() ≠ empty
+       │      Log config status to BetterStack
+       │
+       ├─▶  _buildPlainDivider(title, wordCount, recordedAt)
+       │      Builds plain-text header:
+       │        🎙️  ひらがな  ·  nuovo pensiero catturato ✨
+       │        ━━━━━━━━━━━━━━━━━━━━━━━━
+       │        📌  <session title>
+       │        📅  DD/MM/YYYY  HH:MM
+       │        🔤  N parole
+       │        ━━━━━━━━━━━━━━━━━━━━━━━━
+       │
+       ├─▶  _sendMessage(chatId, dividerText, parseMode: null)
+       │      POST https://api.telegram.org/bot{token}/sendMessage
+       │      Body: { chat_id, text }  (no parse_mode field)
+       │      On DioException → log telegramError (Telegram's response body), return false
+       │
+       ├─▶  _splitText(transcription)
+       │      If ≤ 4 096 chars → single-element list
+       │      Otherwise → walk back from 4 096-char boundary to nearest whitespace
+       │
+       └─▶  FOR EACH chunk:
+              _sendMessage(chatId, chunk, parseMode: null)
+              Log chunk index and length to BetterStack
+
+On return from TelegramService.sendTranscription():
+│
+├─▶  true (all messages delivered):
+│      _telegramSent = true  (button turns green, "Inviato!" for 2 s)
+│      HapticFeedback.mediumImpact()
+│
+└─▶  false (any message failed):
+       _telegramError set to "Invio fallito. Controlla la connessione."
+       Inline error message shown below buttons
+```
+
+**Inline error placement:** errors are displayed as a small red text row inside the sheet (below the buttons), not as a snackbar. Snackbars are hidden behind modal overlays, making them invisible to the user.
+
+**Settings dependency:** `AppSettings.telegramChatId` is read from the Riverpod `settingsProvider` at the moment the sheet opens and passed as a constructor parameter (`telegramChatId`). It is not watched reactively inside the sheet. If the user sets the chat ID while the sheet is open, they need to close and reopen it.
+

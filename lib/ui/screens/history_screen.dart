@@ -7,6 +7,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_typography.dart';
 import '../../core/constants/token_pricing.dart';
 import '../../core/logging/betterstack_logger.dart';
+import '../../data/services/telegram_service.dart';
 import '../../providers/session_providers.dart';
 import '../../providers/service_providers.dart';
 import '../../providers/settings_provider.dart';
@@ -274,6 +275,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       builder: (context) => _TranscriptionDetailSheet(
         session: session,
         transcription: transcription,
+        telegramChatId: ref.read(settingsProvider).telegramChatId,
       ),
     );
   }
@@ -679,10 +681,12 @@ enum _HistoryFilter {
 class _TranscriptionDetailSheet extends StatefulWidget {
   final TranscriptionSession session;
   final String transcription;
+  final String? telegramChatId;
 
   const _TranscriptionDetailSheet({
     required this.session,
     required this.transcription,
+    this.telegramChatId,
   });
 
   @override
@@ -693,6 +697,9 @@ class _TranscriptionDetailSheetState extends State<_TranscriptionDetailSheet>
     with SingleTickerProviderStateMixin {
   late AnimationController _animationController;
   bool _copied = false;
+  bool _sendingTelegram = false;
+  bool _telegramSent = false;
+  String? _telegramError;
 
   @override
   void initState() {
@@ -721,6 +728,43 @@ class _TranscriptionDetailSheetState extends State<_TranscriptionDetailSheet>
         Navigator.pop(context);
       }
     });
+  }
+
+  Future<void> _sendToTelegram() async {
+    final chatId = widget.telegramChatId;
+    if (chatId == null || chatId.trim().isEmpty) {
+      setState(() => _telegramError =
+          'Configura il tuo Telegram Chat ID nelle Impostazioni');
+      return;
+    }
+
+    setState(() {
+      _sendingTelegram = true;
+      _telegramError = null;
+    });
+    HapticFeedback.lightImpact();
+
+    final ok = await TelegramService.sendTranscription(
+      chatId: chatId,
+      transcription: widget.transcription,
+      sessionTitle: widget.session.title,
+      wordCount: _wordCount,
+      recordedAt: widget.session.createdAt,
+    );
+
+    if (!mounted) return;
+    setState(() {
+      _sendingTelegram = false;
+      _telegramSent = ok;
+      if (!ok) _telegramError = 'Invio fallito. Controlla la connessione.';
+    });
+
+    if (ok) {
+      HapticFeedback.mediumImpact();
+      Future.delayed(const Duration(milliseconds: 600), () {
+        if (mounted) Navigator.pop(context);
+      });
+    }
   }
 
   int get _wordCount {
@@ -851,7 +895,7 @@ class _TranscriptionDetailSheetState extends State<_TranscriptionDetailSheet>
                     ),
                   ),
 
-                  // Copy button with auto-dismiss
+                  // Action buttons
                   Padding(
                     padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
                     child: SlideTransition(
@@ -862,32 +906,112 @@ class _TranscriptionDetailSheetState extends State<_TranscriptionDetailSheet>
                         parent: _animationController,
                         curve: const Interval(0.4, 0.8, curve: Curves.easeOut),
                       )),
-                      child: SizedBox(
-                        width: double.infinity,
-                        child: FilledButton.icon(
-                          onPressed: _copyToClipboard,
-                          icon: AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 200),
-                            child: Icon(
-                              _copied ? Icons.check : Icons.copy,
-                              key: ValueKey(_copied),
+                      child: Row(
+                        children: [
+                          // Copy button
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: _copyToClipboard,
+                              icon: AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 200),
+                                child: Icon(
+                                  _copied ? Icons.check : Icons.copy,
+                                  key: ValueKey(_copied),
+                                ),
+                              ),
+                              label: AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 200),
+                                child: Text(
+                                  _copied ? 'Copied!' : 'Copy',
+                                  key: ValueKey(_copied),
+                                ),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 16),
+                                foregroundColor: _copied
+                                    ? AppColors.success
+                                    : AppColors.primaryLight,
+                                side: BorderSide(
+                                  color: _copied
+                                      ? AppColors.success
+                                      : AppColors.primaryLight,
+                                ),
+                              ),
                             ),
                           ),
-                          label: AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 200),
-                            child: Text(
-                              _copied ? 'Copied!' : 'Copy Transcription',
-                              key: ValueKey(_copied),
+                          const SizedBox(width: 12),
+                          // Send to Telegram button
+                          Expanded(
+                            child: FilledButton.icon(
+                              onPressed:
+                                  _sendingTelegram ? null : _sendToTelegram,
+                              icon: AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 200),
+                                child: _sendingTelegram
+                                    ? const SizedBox(
+                                        width: 18,
+                                        height: 18,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: Colors.white,
+                                        ),
+                                      )
+                                    : Icon(
+                                        _telegramSent
+                                            ? Icons.check
+                                            : Icons.send_rounded,
+                                        key: ValueKey(_telegramSent),
+                                      ),
+                              ),
+                              label: AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 200),
+                                child: Text(
+                                  _sendingTelegram
+                                      ? 'Invio...'
+                                      : _telegramSent
+                                          ? 'Inviato!'
+                                          : 'Telegram',
+                                  key: ValueKey(_sendingTelegram
+                                      ? 'sending'
+                                      : _telegramSent
+                                          ? 'sent'
+                                          : 'idle'),
+                                ),
+                              ),
+                              style: FilledButton.styleFrom(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 16),
+                                backgroundColor: _telegramSent
+                                    ? AppColors.success
+                                    : AppColors.primaryLight,
+                              ),
                             ),
                           ),
-                          style: FilledButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            backgroundColor: _copied ? AppColors.success : AppColors.primaryLight,
-                          ),
-                        ),
+                        ],
                       ),
                     ),
                   ),
+
+                  // Inline Telegram error (replaces hidden snackbar)
+                  if (_telegramError != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+                      child: Row(
+                        children: [
+                          Icon(Icons.error_outline,
+                              size: 16, color: AppColors.error),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              _telegramError!,
+                              style: AppTypography.bodySmall
+                                  .copyWith(color: AppColors.error),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                 ],
               ),
             );

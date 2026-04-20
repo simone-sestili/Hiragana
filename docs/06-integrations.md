@@ -218,7 +218,57 @@ BetterStackLogger.info('Session transcription complete', data: {
 
 ---
 
-## 5. Native platform channel (Android audio splitting)
+## 5. Telegram Bot (outbound notifications)
+
+**Purpose:** Send a transcription from any session to the user's personal Telegram chat, via a shared internal bot. Available from the transcription result sheet (immediately after recording) and from the History session detail sheet.
+
+**Implementation:** [`telegram_service.dart`](../lib/data/services/telegram_service.dart)
+
+**API base URL:** `https://api.telegram.org`
+
+**Endpoint:**
+```
+POST https://api.telegram.org/bot{botToken}/sendMessage
+```
+
+**Authentication:** Bot token embedded in the URL path (compile-time constant in [`telegram_config.dart`](../lib/core/constants/telegram_config.dart)). No header required.
+
+**Security model:** `telegram_config.dart` is excluded from version control via `.gitignore`. A `telegram_config.dart.example` template is committed in its place. The token is compiled into the app binary — acceptable for internal distribution only. For public app store releases the token should be moved to a server-side proxy.
+
+**Request body (JSON):**
+```json
+{ "chat_id": "<user's chat ID>", "text": "<message text>" }
+```
+No `parse_mode` is set — all messages are sent as plain text to avoid 400 errors from unescaped characters in raw transcriptions.
+
+**Send sequence:** for each session, two messages are posted in order:
+
+| Step | Content |
+|---|---||
+| 1 | Plain-text divider identifying the session (title, date, word count) |
+| 2+ | Transcription body — split into one or more messages if > 4 096 chars |
+
+**Message splitting:** `_splitText()` walks back from the 4 096-char boundary to the nearest whitespace to avoid splitting mid-word.
+
+**User configuration:** the user must enter their personal Telegram Chat ID in Settings → Notifications → Telegram. The value is stored in `AppSettings.telegramChatId` and persisted to `SharedPreferences` like all other settings. A collapsible in-app tutorial explains how to retrieve it via `@userinfobot`.
+
+**Error handling:** all errors are logged to BetterStack and surfaced as an inline error message inside the sheet (never as a snackbar, which would be hidden behind the modal overlay). The function never throws.
+
+**Key logged fields on failure:**
+
+| BetterStack field | Content |
+|---|---|
+| `telegramError` | Telegram's API response body (e.g. `"Bad Request: chat not found"`) |
+| `status` | HTTP status code |
+| `dioMessage` | Dio exception message |
+
+**To update the bot token:** replace the value of `TelegramConfig.botToken` in [`telegram_config.dart`](../lib/core/constants/telegram_config.dart) (never commit this file).
+
+**How to find your Chat ID:** message `@userinfobot` on Telegram and copy the `Id:` field from its response.
+
+---
+
+## 6. Native platform channel (Android audio splitting)
 
 This is not a third-party service but an integration with native Android code.
 

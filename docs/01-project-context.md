@@ -36,6 +36,7 @@ The app is designed to feel calm and minimal: a single large microphone button d
 | **Segmentation** | Splitting a raw transcription into blocks using pause-based (timestamp) or word-count heuristics. |
 | **Chunk** | A sub-segment of an audio file created when a recording exceeds 9 minutes, to work around the Azure OpenAI API limit. |
 | **Token** | A unit of text consumed by the LLM API. The app tracks input and output tokens per block version and accumulates them in `UsageStatistics`. |
+| **Telegram Chat ID** | The user's personal Telegram chat identifier, entered in Settings → Notifications. Stored in `AppSettings.telegramChatId`. Used by `TelegramService` to deliver transcriptions to the user's Telegram account via the shared internal bot. |
 
 ---
 
@@ -90,6 +91,7 @@ USER PRESSES RECORD
 After the session is saved, the user can:
 - Open the **Block Editor** to read, rewrite, undo, or manually edit any block
 - Export the full session as text or copy individual blocks
+- **Send the transcription to Telegram** via the "Telegram" button in the result sheet or History detail sheet
 - Search and filter past sessions in the **History** screen
 - Track cumulative token usage and costs in the **Statistics** screen
 
@@ -135,6 +137,7 @@ Stored in `UsageStatistics.averageTokensPerMinute` and updated on each `addToken
 | Session history and search | Production |
 | Usage statistics and cost tracking | Production |
 | BetterStack remote logging | Production |
+| Telegram transcription delivery | Production |
 | Onboarding flow | Present (flag-gated, `onboardingComplete`) |
 
 ---
