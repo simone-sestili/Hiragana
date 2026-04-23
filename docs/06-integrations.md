@@ -1,292 +1,282 @@
 # Hiragana — Integrations
 
-> Purpose: document every external service the app calls, how it is integrated, and what to update when credentials or endpoints change.
-> Source files: [`lib/data/llm/`](../lib/data/llm/), [`lib/data/services/`](../lib/data/services/), [`lib/core/logging/`](../lib/core/logging/)
+> Purpose: document every external service the app calls — endpoints, authentication, request/response shapes, and failure behavior.
+> Source files: [`lib/data/services/`](../lib/data/services/), [`lib/data/llm/`](../lib/data/llm/), [`lib/core/logging/betterstack_logger.dart`](../lib/core/logging/betterstack_logger.dart), [`lib/data/services/telegram_service.dart`](../lib/data/services/telegram_service.dart)
 
 ---
 
-## 1. Azure OpenAI
+## 1. Azure OpenAI — Whisper transcription
 
-Azure OpenAI is the primary external service. It handles two distinct operations: **audio transcription** and **LLM text rewriting**.
+**File:** [`lib/data/services/azure_transcription_service.dart`](../lib/data/services/azure_transcription_service.dart)  
+**HTTP client:** `dio`  
+**Provider:** `transcriptionServiceProvider` (watches `settingsProvider` — recreated on credential change)
 
-### 1.1 Transcription
+### Purpose
 
-**Purpose:** Convert a recorded .m4a audio file into text.
+Converts a recorded `.m4a` audio file into raw text using OpenAI's Whisper model deployed on Azure.
 
-**Implementation:** [`azure_transcription_service.dart`](../lib/data/services/azure_transcription_service.dart)
+### Endpoint
 
-**Endpoint pattern:**
 ```
-POST {azureEndpoint}/openai/deployments/{deploymentName}/audio/transcriptions
-  ?api-version={apiVersion}
+POST {azureEndpoint}/openai/deployments/{azureDeploymentName}/audio/transcriptions
+     ?api-version={azureApiVersion}
 ```
 
-**Request format:** `multipart/form-data`
+All three URL segments (`azureEndpoint`, `azureDeploymentName`, `azureApiVersion`) come from `AppSettings`.
 
-| Form field | Value |
+### Request
+
+```
+Content-Type: multipart/form-data
+
+Fields:
+  file       : <audio binary, filename = original filename>
+  model      : "whisper-1"
+  language   : "it"   (or value from AppSettings.languageCode)
+  response_format : "text"
+```
+
+### Authentication
+
+```
+api-key: {AppSettings.azureApiKey}
+```
+
+### Response
+
+Plain text string — the raw transcription. Stored in `TranscriptionSession.rawTranscription`.
+
+### Error handling
+
+| Condition | Result |
 |---|---|
-| `file` | The .m4a audio file (or a chunk of it) |
-| `language` | BCP-47 language code from `AppSettings.languageCode` (omitted if `detectLanguage = true`) |
-| `response_format` | `verbose_json` — required to get per-word timestamps |
+| Empty API key, endpoint, or deployment | `Failure(TranscriptionError.notConfigured)` — no HTTP call made |
+| HTTP 4xx/5xx | `Failure(TranscriptionError.requestFailed)` with status code and body in message |
+| Network error | `Failure(TranscriptionError.networkError)` |
+| Empty response | `Success("")` — treated as no speech detected |
 
-**Authentication:** `api-key` header with the value from `AppSettings.azureApiKey`.
+### Audio chunking
 
-**Key behaviour — audio chunking:**
-The Azure API truncates output for audio longer than approximately 10 minutes. If a recording exceeds 9 minutes, it is split into chunks of exactly 9 minutes with a 10-second overlap before calling this endpoint. Each chunk is transcribed separately and the results are concatenated. Chunks are deleted after transcription. See [`audio_chunker.dart`](../lib/data/audio/audio_chunker.dart).
-
-**Error handling:**
-
-| HTTP status | Error code | Meaning |
-|---|---|---|
-| 401 | `INVALID_API_KEY` | Wrong API key |
-| 429 | `RATE_LIMIT` | Rate limit exceeded |
-| timeout | `TIMEOUT` | Network timeout |
-| other | `PROCESSING_FAILED` | Wrapped in `TranscriptionError` |
-
-**How to update the API version:** change `AppSettings.azureApiVersion` in-app via the Settings screen. The value defaults to `'2024-06-01'` if not set.
+Azure Whisper has a file size limit (25 MB). For long recordings that exceed this:
+1. `AudioChunker` (see [`lib/data/audio/audio_chunker.dart`](../lib/data/audio/audio_chunker.dart)) splits the file into overlapping segments.
+2. Each chunk is transcribed separately.
+3. Results are concatenated (with overlap handling to avoid duplicated sentences at chunk boundaries).
 
 ---
 
-### 1.2 LLM text rewriting
+## 2. Azure OpenAI — GPT-4 / GPT-4o text processing
 
-**Purpose:** Transform a block's text using one of the eight `RewriteMode` values.
+**File:** [`lib/data/llm/azure_openai_service.dart`](../lib/data/llm/azure_openai_service.dart)  
+**HTTP client:** `dio`  
+**Routed through:** `LLMManagerImpl` when `LLMProvider.azureOpenAI` is the selected provider
 
-**Implementation:** [`azure_openai_service.dart`](../lib/data/llm/azure_openai_service.dart)
+### Purpose
 
-**Endpoint pattern:**
+Sends a constructed prompt (block text + rewrite instruction) to Azure OpenAI's chat completions endpoint and returns the rewritten text.
+
+### Endpoint
+
 ```
-POST {azureEndpoint}/openai/deployments/{deploymentName}/chat/completions
-  ?api-version=2024-02-15-preview
+POST {azureEndpoint}/openai/deployments/{azureDeploymentName}/chat/completions
+     ?api-version={azureApiVersion}
 ```
 
-**Request body (JSON):**
+### Request (JSON body)
+
 ```json
 {
   "messages": [
-    { "role": "user", "content": "<prompt from PromptTemplates>" }
+    { "role": "system", "content": "<system prompt for the selected RewriteMode>" },
+    { "role": "user",   "content": "<block text to rewrite>" }
   ],
-  "max_tokens": 4096,
-  "temperature": 0.7
+  "max_tokens": <configured per mode>,
+  "temperature": 0.3
 }
 ```
 
-**Authentication:** `api-key` header.
+Prompt construction is in [`lib/data/llm/prompt_templates.dart`](../lib/data/llm/prompt_templates.dart).
 
-**Response fields used:**
+### Authentication
 
-| Field path | Used for |
+```
+api-key: {AppSettings.azureApiKey}
+```
+
+### Response fields used
+
+| JSON path | Used for |
 |---|---|
-| `choices[0].message.content` | The rewritten text |
-| `usage.prompt_tokens` | Stored as `inputTokens` on the `BlockVersion` |
-| `usage.completion_tokens` | Stored as `outputTokens` on the `BlockVersion` |
-| `choices[0].finish_reason` | Logged for debugging |
+| `choices[0].message.content` | Rewritten text → new `BlockVersion.text` |
+| `usage.prompt_tokens` | `BlockVersion.inputTokens` |
+| `usage.completion_tokens` | `BlockVersion.outputTokens` |
 
-**Prompts:** all prompts are centralized in [`prompt_templates.dart`](../lib/data/llm/prompt_templates.dart) and versioned with `PromptTemplates.version = '1.0.0'`. Each mode maps to a dedicated static method:
+### Supported models
 
-| `RewriteMode` | Prompt method |
-|---|---|
-| `simplify` | `PromptTemplates.simplify(text, strength)` — strength-aware (1/2/3) |
-| `clarify` | `PromptTemplates.clarify(text)` |
-| `compress` | `PromptTemplates.compress(text)` |
-| `expand` | `PromptTemplates.expand(text)` |
-| `rephrase` | `PromptTemplates.rephrase(text)` |
-| `structure` | `PromptTemplates.structure(text)` |
-| `executive` | `PromptTemplates.executiveSummary(text)` |
-| `notes` | `PromptTemplates.toNotes(text)` |
-
-**Error handling:** same HTTP status mapping as transcription (401 → `INVALID_API_KEY`, 429 → `RATE_LIMIT`, timeout → `TIMEOUT`).
+The deployment name is user-configured. The app does not enforce which model is deployed — the user must configure the correct deployment for their Azure resource. Model metadata is stored on `BlockVersion.model` as the deployment name.
 
 ---
 
-### 1.3 Configuration
+## 3. Google Gemini — text processing
 
-All Azure credentials are stored per-app-install in `SharedPreferences` and set by the user in the Settings screen. No environment file or build-time secret is involved.
+**File:** [`lib/data/llm/google_gemini_service.dart`](../lib/data/llm/google_gemini_service.dart)  
+**HTTP client:** `dio`  
+**Routed through:** `LLMManagerImpl` when `LLMProvider.googleGemini` is the selected provider
 
-| Setting | `AppSettings` field | Required? |
-|---|---|---|
-| API key | `azureApiKey` | Yes |
-| Resource endpoint | `azureEndpoint` | Yes (trailing slashes trimmed automatically) |
-| Deployment name | `azureDeploymentName` | Yes (same deployment is used for both transcription and LLM) |
-| API version | `azureApiVersion` | No (defaults to `'2024-06-01'`) |
+### Purpose
 
-The `transcriptionServiceProvider` reconstructs `AzureTranscriptionService` every time `settingsProvider` changes, so credentials take effect immediately without an app restart. See [`service_providers.dart`](../lib/providers/service_providers.dart).
+Alternative LLM backend for block rewriting. Functionally equivalent to the Azure OpenAI service from the app's perspective — same `LLMService` interface, same prompt modes.
 
----
+### Endpoint
 
-## 2. Google Gemini
-
-**Purpose:** LLM text rewriting — an alternative to Azure OpenAI for the block processing step. Does **not** handle transcription.
-
-**Implementation:** [`google_gemini_service.dart`](../lib/data/llm/google_gemini_service.dart)
-
-**Base URL:** `https://generativelanguage.googleapis.com/v1beta`
-
-**Endpoint pattern:**
 ```
-POST {baseUrl}/models/{modelId}:generateContent?key={apiKey}
+POST https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent
+     ?key={AppSettings.geminiApiKey}
 ```
 
-**Request body (JSON):**
+### Request (JSON body)
+
 ```json
 {
   "contents": [
     {
-      "parts": [{ "text": "<prompt from PromptTemplates>" }]
+      "parts": [{ "text": "<system prompt + block text combined>" }]
     }
   ],
   "generationConfig": {
-    "temperature": 0.7,
-    "maxOutputTokens": 4096
+    "temperature": 0.3,
+    "maxOutputTokens": <per mode>
   }
 }
 ```
 
-**Authentication:** API key as a query parameter (`?key=...`). No `Authorization` header.
+### Response fields used
 
-**Response fields used:**
-
-| Field path | Used for |
+| JSON path | Used for |
 |---|---|
-| `candidates[0].content.parts[0].text` | The rewritten text |
-| `usageMetadata.promptTokenCount` | `inputTokens` (falls back to `estimateTokens(prompt)` if absent) |
-| `usageMetadata.candidatesTokenCount` | `outputTokens` (falls back to `estimateTokens(content)`) |
+| `candidates[0].content.parts[0].text` | Rewritten text |
+| `usageMetadata.promptTokenCount` | `BlockVersion.inputTokens` |
+| `usageMetadata.candidatesTokenCount` | `BlockVersion.outputTokens` |
 
-**Token count note:** Gemini does not always include `usageMetadata` in the response. When it is absent, the service estimates token counts from text length using a simple heuristic. These estimates will be less accurate than the Azure counts.
+### Models
 
-**Supported models:**
+Default model: `gemini-1.5-flash` (fastest, lowest cost). The model can be switched in `LLMManagerImpl.configureProvider()`. Model values are defined in the `LLMModel` enum in [`lib/domain/entities/llm_entities.dart`](../lib/domain/entities/llm_entities.dart).
 
-| Model | ID | Context |
-|---|---|---|
-| Gemini Pro | `gemini-pro` | 30 720 |
-| Gemini 1.5 Pro | `gemini-1.5-pro` | 1 000 000 |
-| Gemini 1.5 Flash | `gemini-1.5-flash` | 1 000 000 |
+### Authentication
 
-**Configuration:** set `AppSettings.geminiApiKey` in the Settings screen. No endpoint configuration required.
+API key passed as a query parameter: `?key={geminiApiKey}`. The key is entered by the user in Settings.
 
 ---
 
-## 3. LLM Manager — provider switching and fallback
+## 4. Telegram Bot API
 
-**Implementation:** [`llm_manager.dart`](../lib/data/llm/llm_manager.dart)
+**File:** [`lib/data/services/telegram_service.dart`](../lib/data/services/telegram_service.dart)  
+**HTTP client:** `http` (dart:http)  
+**Trigger:** Called after successful session completion if `AppSettings.telegramChatId` is set
 
-`LLMManagerImpl` holds a map of `{LLMProvider → LLMService}` and exposes a single `processText()` method that delegates to the currently selected provider.
+### Purpose
 
-**Fallback logic (`processTextWithFallback`):**
-1. Call the current provider
-2. If it fails and a fallback provider is configured, call the fallback with a request adapted to the fallback's first available model
-3. Return the fallback result (or the original error if fallback also fails)
+Sends the processed session transcription to the user's personal Telegram chat via a bot.
 
-Providers are switched by the `settingsProvider` when the user changes the selected provider in Settings.
+### Endpoint
 
----
-
-## 4. BetterStack (remote logging)
-
-**Purpose:** Centralized, structured log ingestion for production debugging. Logs are sent from the app to BetterStack's EU data center over HTTPS.
-
-**Implementation:** [`betterstack_logger.dart`](../lib/core/logging/betterstack_logger.dart)
-
-**Ingestion endpoint:** `https://s1727065.eu-fsn-3.betterstackdata.com`
-
-**Authentication:** `Authorization: Bearer <sourceToken>` header. The source token is hard-coded in the logger class.
-
-**Log payload (JSON):**
-```json
-{
-  "dt": "2026-04-20T10:00:00Z",
-  "message": "Human-readable log message",
-  "level": "info",
-  "data": { "arbitrary": "fields" },
-  "platform": "flutter"
-}
-```
-
-**Log levels:** `debug`, `info`, `warn`, `error`
-
-**Failure handling:** all HTTP errors from the logging call are silently swallowed. A logging failure never crashes or affects the app.
-
-**Usage pattern throughout the codebase:**
-```dart
-BetterStackLogger.info('Session transcription complete', data: {
-  'sessionId': session.id,
-  'blockCount': session.blocks.length,
-  'totalTokens': session.totalTokensUsed,
-});
-```
-
-**To update the ingestion endpoint or token:** edit the constants `_ingestionHost` and `_sourceToken` in [`betterstack_logger.dart`](../lib/core/logging/betterstack_logger.dart).
-
----
-
-## 5. Telegram Bot (outbound notifications)
-
-**Purpose:** Send a transcription from any session to the user's personal Telegram chat, via a shared internal bot. Available from the transcription result sheet (immediately after recording) and from the History session detail sheet.
-
-**Implementation:** [`telegram_service.dart`](../lib/data/services/telegram_service.dart)
-
-**API base URL:** `https://api.telegram.org`
-
-**Endpoint:**
 ```
 POST https://api.telegram.org/bot{botToken}/sendMessage
 ```
 
-**Authentication:** Bot token embedded in the URL path (compile-time constant in [`telegram_config.dart`](../lib/core/constants/telegram_config.dart)). No header required.
+### Authentication
 
-**Security model:** `telegram_config.dart` is excluded from version control via `.gitignore`. A `telegram_config.dart.example` template is committed in its place. The token is compiled into the app binary — acceptable for internal distribution only. For public app store releases the token should be moved to a server-side proxy.
+The bot token is embedded in the URL path. It is loaded from `TelegramConfig.botToken` (defined in `lib/core/constants/telegram_config.dart`, gitignored in production).
 
-**Request body (JSON):**
+### Request (JSON body)
+
 ```json
-{ "chat_id": "<user's chat ID>", "text": "<message text>" }
+{
+  "chat_id": "{AppSettings.telegramChatId}",
+  "text": "<message content>",
+  "parse_mode": "HTML"
+}
 ```
-No `parse_mode` is set — all messages are sent as plain text to avoid 400 errors from unescaped characters in raw transcriptions.
 
-**Send sequence:** for each session, two messages are posted in order:
+Multiple calls are made per session:
+1. **Divider message:** session title, date, duration
+2. **Content messages:** transcription text split into 4,096-character chunks at paragraph boundaries
 
-| Step | Content |
-|---|---||
-| 1 | Plain-text divider identifying the session (title, date, word count) |
-| 2+ | Transcription body — split into one or more messages if > 4 096 chars |
+### Error behavior
 
-**Message splitting:** `_splitText()` walks back from the 4 096-char boundary to the nearest whitespace to avoid splitting mid-word.
+- All HTTP errors and exceptions are caught; the method returns `false`.
+- A failed Telegram notification does not affect the session or any other app state.
+- No retry logic.
 
-**User configuration:** the user must enter their personal Telegram Chat ID in Settings → Notifications → Telegram. The value is stored in `AppSettings.telegramChatId` and persisted to `SharedPreferences` like all other settings. A collapsible in-app tutorial explains how to retrieve it via `@userinfobot`.
+### Configuration requirements
 
-**Error handling:** all errors are logged to BetterStack and surfaced as an inline error message inside the sheet (never as a snackbar, which would be hidden behind the modal overlay). The function never throws.
-
-**Key logged fields on failure:**
-
-| BetterStack field | Content |
-|---|---|
-| `telegramError` | Telegram's API response body (e.g. `"Bad Request: chat not found"`) |
-| `status` | HTTP status code |
-| `dioMessage` | Dio exception message |
-
-**To update the bot token:** replace the value of `TelegramConfig.botToken` in [`telegram_config.dart`](../lib/core/constants/telegram_config.dart) (never commit this file).
-
-**How to find your Chat ID:** message `@userinfobot` on Telegram and copy the `Id:` field from its response.
+- `TelegramConfig.botToken`: must be set in `telegram_config.dart` at compile time. Use `.example` as template.
+- `AppSettings.telegramChatId`: must be set by the user in Settings → Notifications. If empty, `TelegramService` returns `true` immediately without making any request.
 
 ---
 
-## 6. Native platform channel (Android audio splitting)
+## 5. Better Stack — remote logging
 
-This is not a third-party service but an integration with native Android code.
+**File:** [`lib/core/logging/betterstack_logger.dart`](../lib/core/logging/betterstack_logger.dart)  
+**HTTP client:** `http` (dart:http)  
+**Active:** Always — no feature flag or toggle
 
-**Purpose:** split long audio recordings into chunks without re-encoding, using Android's `MediaExtractor` and `MediaMuxer`.
+### Purpose
 
-**Channel name:** `com.simos.hiragana/audio_split`
+Ships log events to Better Stack for production monitoring, error tracking, and debugging without physical device access.
 
-**Method called from Flutter:** `splitAudio`
+### Endpoint
 
-**Arguments:**
+```
+POST https://s1727065.eu-fsn-3.betterstackdata.com
+```
 
-| Argument | Type | Description |
-|---|---|---|
-| `filePath` | `String` | Absolute path to the source .m4a file |
-| `chunkDurationSec` | `int` | Max chunk length in seconds (default 540 = 9 min) |
-| `overlapSec` | `int` | Overlap between consecutive chunks (default 10 s) |
-| `outputDir` | `String` | Temp directory for output chunk files |
+### Authentication
 
-**Returns:** `List<String>` — absolute paths to the chunk files.
+```
+Authorization: Bearer P3csLxy3HhD37ccH92b3W3gn
+```
 
-**Flutter-side entry point:** [`audio_chunker.dart`](../lib/data/audio/audio_chunker.dart) — `AudioChunker.splitIfNeeded()`. If the recording is under 9 minutes, the original file path is returned in a single-element list and no platform call is made.
+> **Security note:** Both the endpoint and the source token are hardcoded in the source file. This is acceptable for log ingestion (the risk is unauthorized log injection, not data exfiltration), but the token should be treated as a secret and rotated if exposed publicly.
+
+### Request (JSON body)
+
+```json
+{
+  "dt": "2024-01-15T10:30:00.000Z",
+  "message": "Transcription started",
+  "level": "info",
+  "platform": "flutter",
+  "data": { "sessionId": "...", "audioPath": "..." }
+}
+```
+
+`level` values: `"debug"`, `"info"`, `"warning"`, `"error"`
+
+### Usage in codebase
+
+`BetterStackLogger` exposes static methods:
+
+```dart
+BetterStackLogger.debug('message', data: {'key': 'value'});
+BetterStackLogger.info('message');
+BetterStackLogger.warning('message', data: {...});
+BetterStackLogger.error('message', data: {...});
+```
+
+Called from: data layer services (transcription, LLM, storage), providers (on significant state changes), and the app startup sequence in `main()`.
+
+### Failure behavior
+
+All exceptions inside `BetterStackLogger` are caught in a `try/catch` and discarded silently. Log shipping failures never propagate to the rest of the app.
+
+---
+
+## 6. Integration dependencies summary
+
+| Integration | Credential location | Configured by | Failure behavior |
+|---|---|---|---|
+| Azure Whisper | `AppSettings.azureApiKey`, `azureEndpoint`, `azureDeploymentName`, `azureApiVersion` | User in Settings | `Failure(TranscriptionError)` returned; session status → `failed` |
+| Azure OpenAI GPT | Same as Whisper | User in Settings | `Failure(LLMError)` returned; block status → `failed` |
+| Google Gemini | `AppSettings.geminiApiKey` | User in Settings | `Failure(LLMError)` returned; block status → `failed` |
+| Telegram Bot | `TelegramConfig.botToken` (compile-time) + `AppSettings.telegramChatId` (runtime) | Developer (bot token) + User (chat ID) | Silent `false` return; no user-visible error |
+| Better Stack | Hardcoded endpoint and source token | Developer (compile-time) | Silent; all exceptions swallowed |
