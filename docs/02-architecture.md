@@ -1,132 +1,176 @@
 # Hiragana — Architecture
 
-> Purpose: describe how the app is structured, how its internal layers communicate, and what external systems it depends on.
+> Purpose: describe the technical structure of the Flutter app — its layers, state management approach, key dependencies, and design decisions.
+> Source files: [`lib/`](../lib/), [`pubspec.yaml`](../pubspec.yaml)
 
 ---
 
-## 1. High-level overview
-
-Hiragana is a single-process Flutter mobile application. There is no backend server. All logic runs on the user's device; external calls go exclusively to third-party AI APIs and a logging service.
+## 1. High-level architecture diagram
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                     HIRAGANA FLUTTER APP                        │
-│                                                                 │
-│  ┌──────────────────────────────────────────────────────────┐   │
-│  │                      UI LAYER                            │   │
-│  │  HomeScreen  HistoryScreen  BlockEditorScreen            │   │
-│  │  StatisticsScreen  SettingsScreen                        │   │
-│  │                    (ConsumerWidget / ConsumerStateful)   │   │
-│  └──────────────────────┬───────────────────────────────────┘   │
-│                         │ watch / read                          │
-│  ┌──────────────────────▼───────────────────────────────────┐   │
-│  │               PROVIDERS LAYER (Riverpod)                  │   │
-│  │  recordingProvider   sessionsListProvider                 │   │
-│  │  settingsProvider    blockProcessingProvider              │   │
-│  │  statisticsProvider  currentSessionProvider               │   │
-│  └────┬──────────────┬───────────────┬───────────────────────┘  │
-│       │              │               │                           │
-│  ┌────▼────┐  ┌──────▼──────┐  ┌────▼──────────────────────┐   │
-│  │  DATA   │  │    DATA     │  │         DATA               │   │
-│  │  AUDIO  │  │   STORAGE   │  │  LLM / TRANSCRIPTION /     │   │
-│  │ record  │  │SharedPrefs  │  │  SEGMENTATION              │   │
-│  │ player  │  │(JSON blobs) │  │  AzureOpenAI, Gemini       │   │
-│  └────┬────┘  └─────────────┘  └────────────┬───────────────┘   │
-│       │                                      │                   │
-└───────┼──────────────────────────────────────┼───────────────────┘
-        │                                      │
-        │ device filesystem                    │ HTTPS
-        ▼                                      ▼
-   .m4a audio files              ┌─────────────────────────────┐
-   (local storage)               │      EXTERNAL APIS          │
-                                 │                             │
-                                 │  Azure OpenAI               │
-                                 │  ├─ audio transcription     │
-                                 │  └─ chat completions (LLM)  │
-                                 │                             │
-                                 │  Google Gemini              │
-                                 │  └─ generateContent (LLM)   │
-                                 │                             │
-                                 │  BetterStack                │
-                                 │  └─ log ingestion (HTTPS)   │
-                                 └─────────────────────────────┘
+┌─────────────────────────────────────────────────────────────┐
+│                        UI Layer                             │
+│  screens/  │  widgets/  │  animations/  │  navigation/     │
+│  (Flutter Widgets — no business logic, no direct I/O)       │
+└───────────────────────────┬─────────────────────────────────┘
+                            │ watches / reads / calls
+┌───────────────────────────▼─────────────────────────────────┐
+│                  State Management                            │
+│                providers/ (Riverpod)                         │
+│  RecordingNotifier │ SessionsListNotifier │ SettingsNotifier │
+│  BlockProcessingNotifier │ StatisticsNotifier │ ...          │
+└───────────────────────────┬─────────────────────────────────┘
+                            │ calls domain interfaces
+┌───────────────────────────▼─────────────────────────────────┐
+│                     Domain Layer                             │
+│  entities/  │  repositories/  │  services/ (interfaces)     │
+│  (Pure Dart — no Flutter, no platform code)                  │
+└───────────────────────────┬─────────────────────────────────┘
+                            │ implemented by
+┌───────────────────────────▼─────────────────────────────────┐
+│                      Data Layer                              │
+│  storage/  │  audio/  │  llm/  │  services/                 │
+│  (All I/O: disk, network, platform audio APIs)               │
+└───────────────────────────┬─────────────────────────────────┘
+                            │ calls
+┌───────────────────────────▼─────────────────────────────────┐
+│                  External Services                           │
+│  Azure Whisper  │  Azure OpenAI GPT  │  Google Gemini        │
+│  Telegram Bot API  │  Better Stack Logging                   │
+└─────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## 2. Internal layers
+## 2. Layer breakdown
 
-The `lib/` directory enforces a four-layer architecture. Dependencies flow downward only: UI → Providers → Data/Domain. The domain layer has no dependencies on any other layer.
+### UI layer (`lib/ui/`)
 
-### 2.1 Domain layer (`lib/domain/`)
-
-The core of the app. Contains:
-- **Entities** (`domain/entities/`) — pure Dart classes with no Flutter or external package imports (except `equatable`). These are the canonical data structures.
-- **Service contracts** (`domain/services/`) — abstract classes that define what the data layer must implement. The domain layer never imports a concrete implementation.
+Responsibilities: render screens based on provider state, dispatch user gestures to providers, animate transitions.  
+Must NOT: contain business logic, call storage or network directly, hold mutable state beyond ephemeral UI state (e.g., scroll position, text field controller).
 
 ```
-domain/
+lib/ui/
+├── navigation/
+│   └── app_navigation.dart    ← Bottom nav shell; IndexedStack of 4 tabs
+├── screens/
+│   ├── home_screen.dart       ← Recording interface (Tab 0)
+│   ├── history_screen.dart    ← Session list with search/filter (Tab 1)
+│   ├── statistics_screen.dart ← Usage analytics and charts (Tab 2)
+│   ├── settings_screen.dart   ← App configuration (Tab 3)
+│   ├── block_editor_screen.dart ← Block editing, pushed from History
+│   └── screens.dart           ← Barrel export
+├── widgets/
+│   ├── microphone_button.dart  ← Animated recording button
+│   ├── semantic_block_card.dart ← Block card with version controls
+│   ├── session_history_card.dart ← Session card in History
+│   ├── statistics_widgets.dart ← StatCard and chart components
+│   ├── section_title.dart      ← Section header widget
+│   ├── undo_toast.dart         ← Undo delete toast overlay
+│   └── widgets.dart            ← Barrel export
+└── animations/
+    └── animations.dart         ← Reusable animation utilities
+```
+
+### State management (`lib/providers/`)
+
+**Library:** `flutter_riverpod ^3.2.1`
+
+Providers are the boundary between UI and domain. Each `Notifier` or `Provider` holds a slice of state or a service reference. State mutations always call through to storage (`_persist()`) synchronously — there is no delayed write strategy. All providers that manage persistent data are pre-seeded via `ProviderScope.overrides` in `main()` with the values loaded before `runApp()`.
+
+| Provider | Type | Manages | Persisted |
+|---|---|---|:---:|
+| `settingsProvider` | `Notifier<AppSettings>` | All user settings | ✅ |
+| `sessionsListProvider` | `Notifier<List<TranscriptionSession>>` | All sessions (ordered, latest first) | ✅ |
+| `recordingProvider` | `Notifier<LiveRecordingState>` | Live recording state (idle/recording/paused/processing) | ❌ |
+| `currentSessionProvider` | `StateProvider<TranscriptionSession?>` | Which session is open in BlockEditorScreen | ❌ |
+| `blockProcessingProvider` | `Notifier<BlockProcessingState>` | Active AI processing for a block | ❌ |
+| `showRawTextProvider` | `Notifier<bool>` | Toggle raw vs processed text in BlockEditorScreen | ❌ |
+| `statisticsProvider` | `Notifier<UsageStatistics>` | Aggregate token/cost/session stats | ✅ |
+| `providerBreakdownProvider` | `Provider<Map<LLMProvider, int>>` | Computed: tokens by provider | ❌ (derived) |
+| `localStorageProvider` | `Provider<LocalStorageService>` | Storage service singleton (overridden in main) | — |
+| `llmManagerProvider` | `Provider<LLMManager>` | LLM provider manager singleton | — |
+| `audioRecorderProvider` | `Provider<AudioRecorderService>` | Audio recorder singleton | — |
+| `audioPlayerProvider` | `Provider<AudioPlayerService>` | Audio player singleton | — |
+| `transcriptionServiceProvider` | `Provider<TranscriptionService>` | Azure Whisper client (watches `settingsProvider`) | — |
+| `semanticSegmenterProvider` | `Provider<SemanticSegmenter>` | Text segmentation service | — |
+
+### Domain layer (`lib/domain/`)
+
+Pure Dart. No Flutter imports, no platform code. Defines the data vocabulary and service contracts.
+
+```
+lib/domain/
 ├── entities/
-│   ├── app_settings.dart        ← user configuration
-│   ├── audio_recording.dart     ← audio file metadata
-│   ├── llm_entities.dart        ← LLMProvider, LLMModel, RewriteMode, LLMRequest/Response
-│   ├── semantic_block.dart      ← SemanticBlock, BlockVersion, BlockVersionType, BlockStatus
-│   ├── transcription_session.dart ← TranscriptionSession, SessionStatus
-│   └── usage_statistics.dart   ← UsageStatistics, DailyStatistics, …
+│   ├── transcription_session.dart  ← Session (root entity)
+│   ├── semantic_block.dart         ← Block + BlockVersion + enums
+│   ├── app_settings.dart           ← All user preferences
+│   ├── llm_entities.dart           ← LLMProvider, RewriteMode, LLMRequest/Response
+│   ├── audio_recording.dart        ← AudioRecording, LiveRecordingState
+│   ├── usage_statistics.dart       ← UsageStatistics, DailyStatistics
+│   └── entities.dart               ← Barrel export
+├── repositories/                   ← (abstract interfaces, thin)
 └── services/
-    ├── audio_service.dart       ← AudioRecorderService, AudioPlayerService contracts
-    ├── llm_service.dart         ← LLMService, LLMManager contracts
-    ├── semantic_segmenter.dart  ← SemanticSegmenter contract
-    └── transcription_service.dart ← TranscriptionService contract
+    ├── transcription_service.dart  ← TranscriptionService interface
+    ├── llm_service.dart            ← LLMService + LLMManager interfaces
+    ├── audio_service.dart          ← AudioRecorderService interface
+    ├── semantic_segmenter.dart     ← SemanticSegmenter interface
+    └── services.dart               ← Barrel export
 ```
 
-No concrete I/O code lives here. If you add a field to `SemanticBlock`, the domain layer is the only place that needs to change first.
+### Data layer (`lib/data/`)
 
-### 2.2 Data layer (`lib/data/`)
-
-Concrete implementations of the domain service contracts, plus all external I/O.
+Concrete implementations of all domain service interfaces. Contains all I/O.
 
 ```
-data/
+lib/data/
+├── storage/
+│   └── local_storage_service.dart  ← SharedPreferences wrapper; JSON serialize/deserialize
 ├── audio/
-│   ├── audio_recorder_service.dart  ← AudioRecorderServiceImpl (record package)
-│   ├── audio_player_service.dart    ← AudioPlayerServiceImpl (just_audio)
-│   ├── audio_chunker.dart           ← native platform channel for splitting .m4a
-│   └── audio.dart                   ← barrel export
+│   ├── audio_recorder_service.dart ← `record` package implementation
+│   ├── audio_player_service.dart   ← `just_audio` implementation
+│   ├── audio_chunker.dart          ← Splits long audio for Whisper's file size limit
+│   └── audio.dart                  ← Barrel export
 ├── llm/
-│   ├── azure_openai_service.dart    ← AzureOpenAIService (Dio → Azure REST API)
-│   ├── google_gemini_service.dart   ← GoogleGeminiService (Dio → Gemini REST API)
-│   ├── llm_manager.dart             ← LLMManagerImpl (provider switching, fallback)
-│   ├── prompt_templates.dart        ← all versioned LLM prompts
-│   └── llm.dart                     ← barrel export
-├── services/
-│   ├── azure_transcription_service.dart ← AzureTranscriptionService
-│   └── semantic_segmenter_impl.dart     ← SemanticSegmenterImpl
-└── storage/
-    └── local_storage_service.dart   ← LocalStorageService (SharedPreferences + JSON)
+│   ├── azure_openai_service.dart   ← Azure OpenAI GPT REST client
+│   ├── google_gemini_service.dart  ← Google Gemini REST client
+│   ├── llm_manager.dart            ← LLMManagerImpl: routes requests to active provider
+│   ├── prompt_templates.dart       ← Prompt construction for each RewriteMode
+│   └── llm.dart                    ← Barrel export
+└── services/
+    ├── azure_transcription_service.dart ← Azure Whisper multipart upload
+    ├── semantic_segmenter_impl.dart     ← Splits raw transcription into blocks
+    └── telegram_service.dart            ← Telegram Bot API client (static methods)
 ```
 
-### 2.3 Providers layer (`lib/providers/`)
-
-Riverpod state management. Providers compose domain entities and data services into reactive state that the UI consumes.
+### Core utilities (`lib/core/`)
 
 ```
-providers/
-├── service_providers.dart   ← llmManagerProvider, audioRecorderProvider,
-│                               audioPlayerProvider, transcriptionServiceProvider,
-│                               semanticSegmenterProvider, localStorageProvider
-├── settings_provider.dart   ← settingsProvider (SettingsNotifier)
-├── session_providers.dart   ← sessionsListProvider, recordingProvider,
-│                               currentSessionProvider, showRawTextProvider
-├── block_providers.dart     ← blockProcessingProvider (BlockProcessingNotifier)
-├── statistics_providers.dart← statisticsProvider (StatisticsNotifier)
-└── providers.dart           ← barrel export
+lib/core/
+├── constants/
+│   ├── app_constants.dart    ← AppConstants, StorageKeys, AnimationDurations, TokenCostRates
+│   ├── app_colors.dart       ← AppColors (static color palette)
+│   ├── app_theme.dart        ← MaterialApp theme builder
+│   ├── app_typography.dart   ← AppTypography text styles
+│   ├── token_pricing.dart    ← Per-model cost calculation helpers
+│   ├── telegram_config.dart  ← TelegramConfig.botToken (gitignored; use .example to bootstrap)
+│   └── constants.dart        ← Barrel export
+├── utils/
+│   ├── result.dart           ← Result<T, E> = Success<T> | Failure<E> (typed error handling)
+│   └── app_error.dart        ← AudioError, TranscriptionError, LLMError typed error classes
+└── logging/
+    └── betterstack_logger.dart ← Remote log shipping to Better Stack (always active)
 ```
 
-Providers are pre-populated at startup by `main.dart`, which loads persisted data before `runApp()` and uses `ProviderScope.overrides` to inject the pre-loaded state:
+---
+
+## 3. State management in depth
+
+### Startup pre-seeding
+
+Before `runApp()`, `main()` loads all persistent state from SharedPreferences and injects it as provider overrides:
 
 ```dart
-// lib/main.dart
 ProviderScope(
   overrides: [
     localStorageProvider.overrideWithValue(storageService),
@@ -138,118 +182,75 @@ ProviderScope(
 )
 ```
 
-### 2.4 UI layer (`lib/ui/`)
+This means providers never need to do async loading — they start with real data. The UI never shows a loading state for persisted data.
 
-Flutter widgets. All screens extend `ConsumerWidget` or `ConsumerStatefulWidget` (Riverpod). No business logic lives here — screens call provider methods and render state.
+### Persistence strategy
 
-```
-ui/
-├── navigation/
-│   └── app_navigation.dart    ← bottom navigation shell (IndexedStack of 4 screens)
-├── screens/
-│   ├── home_screen.dart       ← recording interface
-│   ├── history_screen.dart    ← session list with search and filters
-│   ├── block_editor_screen.dart ← per-block viewing and LLM processing
-│   ├── statistics_screen.dart ← token usage and cost charts
-│   └── settings_screen.dart   ← API key input, theme, language, preferences
-├── widgets/
-│   ├── microphone_button.dart    ← animated recording control
-│   ├── semantic_block_card.dart  ← block display with version navigation
-│   ├── session_history_card.dart ← session summary card for history list
-│   ├── statistics_widgets.dart   ← chart widgets for statistics screen
-│   └── undo_toast.dart           ← 5-second undo for deletions
-└── animations/
-    └── animations.dart           ← shared animation helpers
-```
+Every `Notifier` that manages persistent state calls `_persist()` at the end of every mutating method. `_persist()` calls the corresponding `LocalStorageService` save method. All saves are fire-and-forget (`await` is omitted intentionally to keep the UI non-blocking).
 
-### 2.5 Core layer (`lib/core/`)
+### Provider dependency: `transcriptionServiceProvider`
 
-Shared utilities with no layer affiliation.
+This provider `watch`es `settingsProvider`. When the user changes Azure credentials in Settings, the provider re-creates the `AzureTranscriptionService` with new credentials. No restart required.
 
 ```
-core/
-├── constants/
-│   ├── app_colors.dart      ← color palette (indigo primary, AMOLED black dark theme)
-│   ├── app_theme.dart       ← Material 3 ThemeData construction
-│   ├── app_typography.dart  ← text styles
-│   ├── app_constants.dart   ← AppConstants, AnimationDurations, StorageKeys
-│   └── token_pricing.dart   ← ModelPricing, TokenPricingConfig (update when prices change)
-├── logging/
-│   └── betterstack_logger.dart ← BetterStackLogger (fire-and-forget HTTPS log ingestion)
-└── utils/
-    ├── result.dart          ← Result<S, F> (Success/Failure) — used throughout data layer
-    └── app_error.dart       ← typed error classes (AudioError, LLMError, TranscriptionError)
+settingsProvider ──watch──► transcriptionServiceProvider ──creates──► AzureTranscriptionService
+                                                                        (with current API key/endpoint)
 ```
 
 ---
 
-## 3. Communication patterns
+## 4. Key design principles
 
-### UI → Providers
-Screens use `ref.watch()` to subscribe to state and `ref.read().method()` to trigger actions. No direct calls to data layer services.
-
-### Providers → Data layer
-Providers read services via other providers (e.g. `ref.read(llmManagerProvider)`). Services are singletons for the app lifetime, disposed on `ProviderScope` teardown.
-
-### Data layer → External APIs (HTTPS)
-All HTTP calls use [`Dio`](https://pub.dev/packages/dio). No custom retry logic; errors are wrapped in `Result<S, LLMError>` / `Result<S, TranscriptionError>` and returned to the caller.
-
-### Data layer → Device filesystem
-Audio files are written to and read from the device filesystem directly via `dart:io`. The path is determined at recording start (configurable via settings or default `/Recordings/Hiragana/recordings/`).
-
-### Audio chunking → Native (Android)
-Long recordings are split via a platform channel named `com.simos.hiragana/audio_split`. The Flutter side calls `splitAudio` with file path, chunk duration, overlap, and output directory. The Android Kotlin side uses `MediaExtractor` + `MediaMuxer` for lossless splitting. See [`audio_chunker.dart`](../lib/data/audio/audio_chunker.dart).
+- **Clean architecture by layer.** The domain layer has zero Flutter/platform imports. Data layer never appears in UI. This boundary makes the logic testable and the UI replaceable.
+- **Result type over exceptions.** All service methods return `Result<T, E>` (a sealed class with `Success` and `Failure` variants). Exceptions are never thrown across layer boundaries; errors are explicit and typed.
+- **Pre-seeded providers, no async loading in UI.** The app pays the startup cost of loading all data before rendering. This eliminates loading skeletons and async edge cases in the UI layer.
+- **Append-only block versions.** AI processing never mutates existing text; it always creates a new `BlockVersion`. This enables full undo/redo without a complex state machine.
+- **Services as provider singletons.** Heavy services (`LLMManager`, `AudioRecorder`, `AudioPlayer`) are `Provider` instances (not `NotifierProvider`) initialized once and disposed with the `ProviderScope`. This avoids repeated initialization and ensures a single active audio session.
+- **Remote logging from all layers.** `BetterStackLogger` is called from data layer, providers, and UI where appropriate. Log calls are fire-and-forget and never affect app behavior.
 
 ---
 
-## 4. Infrastructure and deployment
+## 5. Third-party dependencies
 
-- **Platform:** Android (primary) and iOS
-- **Runtime:** Flutter + Dart
-- **Distribution:** not published to Play Store or App Store (personal tool)
-- **Build:** standard `flutter build apk` / `flutter build ipa`
-- **No server-side component:** the app is entirely self-contained except for AI API calls
+| Package | Version | Architectural role |
+|---|---|---|
+| `flutter_riverpod` | `^3.2.1` | State management — all providers and notifiers |
+| `shared_preferences` | `^2.2.3` | Primary local persistence (all data as JSON strings) |
+| `record` | `^6.2.0` | Audio capture — implements `AudioRecorderService` |
+| `just_audio` | `^0.10.5` | Audio playback — implements `AudioPlayerService` |
+| `dio` | `^5.7.0` | HTTP client for Azure Whisper, LLM APIs, Telegram |
+| `http` | `^1.6.0` | HTTP client used by `BetterStackLogger` |
+| `permission_handler` | `^12.0.1` | Runtime permission requests (storage, microphone) |
+| `path_provider` | `^2.1.5` | Platform-appropriate file system paths |
+| `wakelock_plus` | `^1.2.8` | Keeps screen on during active recording |
+| `fl_chart` | `^1.1.1` | Token usage trend charts on Statistics screen |
+| `flutter_animate` | `^4.5.2` | Declarative animation on recording UI |
+| `file_picker` | `^8.0.0` | User-selects storage path and import files |
+| `package_info_plus` | `^8.3.0` | App version display in Settings |
+| `equatable` | `^2.0.7` | Value equality for all domain entities |
+| `uuid` | `^4.5.1` | UUID generation for session and block IDs |
 
-### Run locally
+---
+
+## 6. Build and run
 
 ```bash
+# Install dependencies
 flutter pub get
-flutter run          # connect a device or start an emulator first
-```
 
-### Build release APK
+# Copy Telegram bot config (required for compilation)
+cp lib/core/constants/telegram_config.dart.example lib/core/constants/telegram_config.dart
 
-```bash
+# Run on Android device / emulator
+flutter run
+
+# Build release APK
 flutter build apk --release
+
+# Build release App Bundle (for Play Store)
+flutter build appbundle --release
 ```
 
-### Environment / API key configuration
+No build-time environment variables are required. Azure and Gemini API keys are entered by the user at runtime in Settings.
 
-There are no environment files or build-time secrets. API keys are entered by the user at runtime in the Settings screen and stored in `SharedPreferences` on-device. See [`settings_screen.dart`](../lib/ui/screens/settings_screen.dart) and [`local_storage_service.dart`](../lib/data/storage/local_storage_service.dart).
-
-### Storage
-
-| What | Where |
-|---|---|
-| App settings, sessions, statistics | `SharedPreferences` (JSON-serialized) |
-| Audio recordings (.m4a) | Device filesystem — configurable path, default `/Recordings/Hiragana/recordings/` |
-| Temporary chunk files | System temp directory (`getTemporaryDirectory()`), deleted after transcription |
-
-### Permissions requested at runtime
-
-| Permission | Why |
-|---|---|
-| `RECORD_AUDIO` | Microphone access for recording |
-| `STORAGE` / `MANAGE_EXTERNAL_STORAGE` | Write audio files to external storage on Android |
-| `WAKE_LOCK` | Keep screen on during recording (optional, user-configurable) |
-
----
-
-## 5. Design principles
-
-- **No backend.** All processing is client-side. External APIs are called directly from the device. This keeps the app simple and gives the user full control of their data and API keys.
-- **Clean architecture enforced by directory structure.** Domain entities and contracts have no data or UI imports. If a new feature requires external I/O, the data layer is the only valid location.
-- **Riverpod as the single state truth.** Screens never hold business state — they observe providers. This makes state predictable and testable without Flutter widgets.
-- **Result type over exceptions.** All data-layer methods that can fail return `Result<Success, Error>`. Exceptions are never propagated to the UI; errors are wrapped and surfaced as typed values.
-- **LLM prompts are versioned and centralized.** All prompts live in [`prompt_templates.dart`](../lib/data/llm/prompt_templates.dart) and carry a `version` constant (`1.0.0`). Prompt changes are isolated from service logic.
-- **Audio is never re-encoded.** The chunker uses `MediaExtractor + MediaMuxer` on Android to split files without quality loss. Chunks are deleted immediately after transcription.
+> **Note:** `telegram_config.dart` is gitignored in production. The file must exist for the project to compile. The `.example` file is committed and contains placeholder values.

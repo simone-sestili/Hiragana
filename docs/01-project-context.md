@@ -1,144 +1,119 @@
 # Hiragana — Project Context
 
-> Purpose: provide the business and product context needed to understand why this app exists and who it is for.
+> Purpose: provide the product and user context needed to understand why this app exists, who uses it, and what the core experience delivers.
 
 ---
 
 ## 1. What Hiragana does
 
-Hiragana is a personal voice-first thinking tool for mobile (Android and iOS). Its tagline is *"Where raw thoughts become clear."*
+Hiragana is a mobile app for capturing and structuring spoken thoughts. The user opens the app, taps a microphone button, and speaks freely — recording a stream of consciousness, a meeting note, a technical idea, or any unstructured thought. When recording stops, Hiragana sends the audio to Azure OpenAI's Whisper transcription service, receives a raw text transcription, and automatically segments it into semantic blocks. Each block is an independently manageable chunk of text that can then be rewritten by an LLM in a chosen mode (simplified, clarified, compressed, structured as bullet points, etc.).
 
 ### The problem
 
-When people think through complex ideas — planning a project, working through a decision, drafting an argument — they often do it best by speaking out loud. But spoken language is messy: full of repetitions, filler words, half-formed sentences, and long tangents. Writing in real time is too slow to keep up with natural speech. Voice memos capture everything but produce an unstructured wall of text that requires heavy editing.
+Raw voice recordings are difficult to consume later. Playing back audio is slow and non-scannable. Automatic transcription produces a wall of text with no structure, punctuation irregularities, and the natural verbal noise of spoken language (filler words, incomplete sentences, repetition). The output of a voice recording app is usually hard to act on.
 
 ### The solution
 
-Hiragana records the user's voice, transcribes it automatically via Azure OpenAI, and then splits the resulting text into **semantic blocks** — coherent chunks of thought. Each block can be independently rewritten by an LLM using one of several transformation modes (simplify, clarify, compress, expand, restructure, etc.). The user ends up with clean, structured notes from a raw voice recording, without ever having to type.
-
-The app is designed to feel calm and minimal: a single large microphone button dominates the home screen, and the entire experience is optimised for low friction.
+Hiragana breaks the transcription into semantic blocks — paragraph-level units of meaning — and lets the user apply AI rewriting to each block individually or to all at once. The result is a set of clean, structured text notes derived from spoken audio, with the original raw transcription always preserved for reference.
 
 ---
 
-## 2. Domain vocabulary
+## 2. Target user
+
+The primary user is someone who thinks well out loud but struggles to produce written output — a developer, knowledge worker, student, or creative professional. They use Hiragana as a thinking-to-text bridge: recording long-form verbal reasoning and trusting the app to produce something usable at the other end. Technical sophistication is assumed: the user is comfortable configuring API keys and understands AI model concepts.
+
+---
+
+## 3. Domain vocabulary
 
 | Term | Meaning |
 |---|---|
-| **Session** | A single recording event, from pressing record to pressing stop. Contains the audio file, the raw transcription, and all derived blocks. Maps to [`TranscriptionSession`](../lib/domain/entities/transcription_session.dart). |
-| **Block** | A coherent semantic chunk of text extracted from the transcription. The primary unit the user reads and edits. Maps to [`SemanticBlock`](../lib/domain/entities/semantic_block.dart). |
-| **Version** | One snapshot of a block's text — the original transcription or any AI-rewritten variant. Blocks accumulate versions as the user applies different rewrite modes. Maps to [`BlockVersion`](../lib/domain/entities/semantic_block.dart). |
-| **Active version** | The version currently displayed for a block (`activeVersionIndex` on `SemanticBlock`). The user can navigate back to previous versions. |
-| **Raw text** | The original transcription segment for a block, stored immutably in `rawText`. Never overwritten regardless of how many AI rewrites are applied. |
-| **Rewrite mode** | The LLM transformation applied to a block: `simplify`, `clarify`, `compress`, `expand`, `rephrase`, `structure`, `executive`, `notes`. Defined in [`RewriteMode`](../lib/domain/entities/llm_entities.dart). |
-| **Simplification strength** | A 1–3 scale controlling how aggressively the `simplify` mode rewrites text. Configured globally in settings and passed to the LLM prompt. |
-| **Provider** | An AI backend: `azureOpenAI` or `googleGemini`. The user configures API keys per provider. |
-| **Transcription** | The process of converting audio to text, performed by Azure OpenAI's audio transcription endpoint. |
-| **Segmentation** | Splitting a raw transcription into blocks using pause-based (timestamp) or word-count heuristics. |
-| **Chunk** | A sub-segment of an audio file created when a recording exceeds 9 minutes, to work around the Azure OpenAI API limit. |
-| **Token** | A unit of text consumed by the LLM API. The app tracks input and output tokens per block version and accumulates them in `UsageStatistics`. |
-| **Telegram Chat ID** | The user's personal Telegram chat identifier, entered in Settings → Notifications. Stored in `AppSettings.telegramChatId`. Used by `TelegramService` to deliver transcriptions to the user's Telegram account via the shared internal bot. |
+| **Session** | A complete recording event: one audio file, one transcription, one set of blocks. Maps to `TranscriptionSession`. |
+| **Block** | A semantically coherent chunk of text extracted from a transcription. The atomic unit of editing. Maps to `SemanticBlock`. |
+| **Block version** | A single state of a block's content — original, or the result of one AI rewrite operation. Maps to `BlockVersion`. |
+| **Rewrite mode** | The instruction given to the LLM when processing a block (simplify, clarify, compress, expand, rephrase, structure, executive summary, notes). Maps to `RewriteMode`. |
+| **Simplification strength** | How aggressively the LLM rewrites (light / moderate / strong). Maps to `SimplificationStrength`. |
+| **Provider** | An AI service backend: Azure OpenAI or Google Gemini. Maps to `LLMProvider`. |
+| **Transcription** | The raw text output of the Whisper service applied to an audio recording. Stored in `TranscriptionSession.rawTranscription`. |
+| **Segmentation** | The process that splits raw transcription text into blocks. Implemented in `SemanticSegmenterImpl`. |
+| **Token** | Unit of LLM processing cost. The app tracks token usage per session and in aggregate via `UsageStatistics`. |
 
 ---
 
-## 3. User roles
+## 4. Core user journey (the golden path)
 
-Hiragana has no authentication system and no multi-user concept. It is a personal, single-user app.
-
-| Role | Who they are | What they can do |
-|---|---|---|
-| **User** | The person running the app on their device | Record audio, review sessions, edit blocks, configure API keys, view usage statistics |
+```
+[USER OPENS APP]
+│
+├─▶  Record tab (HomeScreen)
+│      User taps the central microphone button
+│      → permission check (microphone + storage)
+│      → recording starts, audio saved incrementally to .m4a file
+│      → wakelock active if setting enabled
+│
+├─▶  User taps Stop
+│      → recording file finalized
+│      → status: transcribing
+│      → audio file sent to Azure OpenAI Whisper API
+│      → raw transcription text received
+│
+├─▶  Transcription complete
+│      → SemanticSegmenterImpl splits text into blocks
+│      → blocks stored on the session
+│      → status: processing (if auto-simplify enabled)
+│      → LLM rewrite requested for each block (selected provider)
+│      → status: completed
+│      → session saved to SharedPreferences
+│      → (optional) Telegram notification sent with raw transcription
+│
+├─▶  History tab (HistoryScreen)
+│      User taps session card
+│      → navigates to BlockEditorScreen
+│
+├─▶  BlockEditorScreen
+│      User reviews blocks, edits text, requests rewrites
+│      → each rewrite creates a new BlockVersion
+│      → undo/redo per block via version history
+│
+└─▶  [SESSION IS STORED, SEARCHABLE, EXPORTABLE]
+```
 
 ---
 
-## 4. Core operational flow (golden path)
+## 5. Key app behaviors
 
-```
-USER PRESSES RECORD
-│
-├─▶  Audio captured as .m4a (44.1 kHz, 16-bit mono or stereo)
-│      Recording duration tracked in real time
-│      Screen kept awake if setting is enabled
-│
-├─▶  USER PRESSES STOP
-│      Audio file saved to device storage
-│      (custom path from settings, or default /Recordings/Hiragana/)
-│
-├─▶  CHUNKING (if recording > 9 minutes)
-│      Native platform channel splits audio via Android MediaExtractor
-│      9-minute chunks with 10-second overlap — no re-encoding
-│
-├─▶  TRANSCRIPTION (Azure OpenAI audio endpoint)
-│      Each chunk transcribed sequentially
-│      Results concatenated into a single rawTranscription string
-│      Detected language code stored on session
-│
-├─▶  SEMANTIC SEGMENTATION
-│      If timestamps available → pause-based splitting (gap > 2 s = new block)
-│      Otherwise → word-count heuristics (target ~50 words per block)
-│      Each segment becomes a SemanticBlock with status = raw
-│
-├─▶  AUTO-SIMPLIFY (if enabled in settings)
-│      Each block processed through LLM with simplify mode
-│      New BlockVersion created and appended to block.versions
-│      activeVersionIndex advances to the new version
-│
-└─▶  SESSION SAVED
-       TranscriptionSession with status = completed persisted to SharedPreferences
-       UsageStatistics updated with tokens and estimated cost
-       Session appears in History screen
-```
+These are the "laws" of the app — things a new developer must understand to avoid breaking the experience:
 
-After the session is saved, the user can:
-- Open the **Block Editor** to read, rewrite, undo, or manually edit any block
-- Export the full session as text or copy individual blocks
-- **Send the transcription to Telegram** via the "Telegram" button in the result sheet or History detail sheet
-- Search and filter past sessions in the **History** screen
-- Track cumulative token usage and costs in the **Statistics** screen
+- **Sessions are immutable containers, blocks are mutable.** A session's metadata and raw transcription never change after creation; only the blocks within it are editable (via new versions).
+- **Every write to state is immediately persisted.** The app pre-loads all data at startup and saves to SharedPreferences on every state change. There is no explicit "Save" action.
+- **Block versions are append-only.** Rewriting a block does not overwrite its content; it adds a new `BlockVersion`. Users can always revert to any previous version.
+- **The raw transcription is always preserved.** The original Whisper output is stored in `TranscriptionSession.rawTranscription` and is never modified by AI processing.
+- **AI providers are user-configured at runtime.** No API credentials are bundled with the app. Both Azure OpenAI and Gemini require the user to enter their own keys in Settings before the transcription/rewrite features work.
+- **The Telegram bot token is compile-time configured.** Unlike API keys, the Telegram bot token is set in `telegram_config.dart` (not gitignored in dev, gitignored in prod). The chat ID is user-configured at runtime.
+- **All sessions survive app reinstall.** On startup, if SharedPreferences is empty, the app attempts to restore from an external backup file. See [`lib/data/storage/local_storage_service.dart`](../lib/data/storage/local_storage_service.dart) — `restoreAllIfNeeded()`.
+- **Portrait orientation only.** The app locks orientation to portrait at startup via `SystemChrome.setPreferredOrientations`.
+- **Remote logging is always active.** All significant app events are sent to Better Stack (hardcoded endpoint in `BetterStackLogger`). This includes startup events, transcription calls, and errors.
 
 ---
 
-## 5. Key calculations
+## 6. Current feature status
 
-### Token cost estimation
-
-Cost is computed per block version at creation time and summed into the session and global statistics.
-
-```
-block_cost = (input_tokens / 1_000_000) × input_price_per_million
-           + (output_tokens / 1_000_000) × output_price_per_million
-```
-
-Prices per model are configured in [`token_pricing.dart`](../lib/core/constants/token_pricing.dart) and updated manually when provider pricing changes. Current reference rates (as of 2026-02-16):
-
-| Model | Input ($/M tokens) | Output ($/M tokens) |
-|---|---|---|
-| GPT-4o Transcribe (Azure) | $6.00 | $10.00 |
-| GPT-4o Mini Transcribe (Azure) | $3.00 | $5.00 |
-
-### Average tokens per minute
-
-```
-average_tokens_per_minute = total_tokens / total_recording_minutes
-```
-
-Stored in `UsageStatistics.averageTokensPerMinute` and updated on each `addTokenUsage()` call.
-
----
-
-## 6. Current status
-
-| Component | Status |
+| Feature | Status |
 |---|---|
-| Audio recording (Android + iOS) | Production |
-| Azure OpenAI transcription | Production |
-| Azure OpenAI LLM rewriting | Production |
-| Google Gemini LLM rewriting | Production |
-| Audio chunking for long recordings | Production |
-| Session history and search | Production |
-| Usage statistics and cost tracking | Production |
-| BetterStack remote logging | Production |
-| Telegram transcription delivery | Production |
-| Onboarding flow | Present (flag-gated, `onboardingComplete`) |
+| Voice recording (Android) | Production |
+| Azure OpenAI Whisper transcription | Production |
+| Semantic block segmentation | Production |
+| LLM rewriting (Azure OpenAI GPT-4o) | Production |
+| LLM rewriting (Google Gemini) | Production |
+| Session history with search and filters | Production |
+| Token usage and cost tracking | Production |
+| Telegram notification | Production |
+| Export session (share / copy) | Production |
+| Data backup/restore on reinstall | Production |
+| Audio playback in history | Production |
+| Favorites and tags | Production |
+| iOS support | Production (secondary) |
+| Statistics charts (fl_chart) | Production |
 
 ---
 
@@ -146,6 +121,10 @@ Stored in `UsageStatistics.averageTokensPerMinute` and updated on each `addToken
 
 | Topic | Where to look |
 |---|---|
-| Architecture | [`02-architecture.md`](./docs/02-architecture.md) |
-| External integrations | [`06-integrations.md`](./docs/06-integrations.md) |
-| Step-by-step workflows | [`07-workflows.md`](./docs/07-workflows.md) |
+| Screens and navigation | [`03-screens-and-navigation.md`](./03-screens-and-navigation.md) |
+| Architecture | [`02-architecture.md`](./02-architecture.md) |
+| Data model | [`04-data-model.md`](./04-data-model.md) |
+| Feature details | [`05-features.md`](./05-features.md) |
+| External services | [`06-integrations.md`](./06-integrations.md) |
+| Permissions and platform | [`07-permissions-and-platform.md`](./07-permissions-and-platform.md) |
+| User settings | [`08-configuration.md`](./08-configuration.md) |
