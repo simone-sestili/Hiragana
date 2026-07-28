@@ -39,12 +39,14 @@ class AudioChunker {
     final tempDir = await getTemporaryDirectory();
     final outputDir = '${tempDir.path}/audio_chunks';
 
-    BetterStackLogger.info('Splitting audio into chunks', data: {
-      'filePath': filePath,
-      'durationSec': duration.inSeconds,
-      'chunkDurationSec': chunkDurationSeconds,
-      'overlapSec': overlapSeconds,
-    });
+    BetterStackLogger.info(
+      'Splitting audio into chunks',
+      data: {
+        'durationSec': duration.inSeconds,
+        'chunkDurationSec': chunkDurationSeconds,
+        'overlapSec': overlapSeconds,
+      },
+    );
 
     try {
       final result = await _channel.invokeMethod<List<dynamic>>('splitAudio', {
@@ -56,16 +58,17 @@ class AudioChunker {
 
       final chunks = result?.cast<String>() ?? [];
 
-      BetterStackLogger.info('Audio split into ${chunks.length} chunks', data: {
-        'chunkCount': chunks.length,
-      });
+      BetterStackLogger.info(
+        'Audio split completed',
+        data: {'chunkCount': chunks.length},
+      );
 
       return chunks;
     } on PlatformException catch (e) {
-      BetterStackLogger.error('Native audio split failed', data: {
-        'code': e.code,
-        'message': e.message,
-      });
+      BetterStackLogger.error(
+        'Native audio split failed',
+        data: {'code': e.code},
+      );
       rethrow;
     }
   }
@@ -83,10 +86,10 @@ class AudioChunker {
           await file.delete();
         }
       } catch (e) {
-        BetterStackLogger.warn('Failed to clean up chunk', data: {
-          'path': path,
-          'error': e.toString(),
-        });
+        BetterStackLogger.warn(
+          'Failed to clean up chunk',
+          data: {'failureType': e.runtimeType.toString()},
+        );
       }
     }
 
