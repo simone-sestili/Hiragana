@@ -112,11 +112,10 @@ These are the "laws" of the app — things a new developer must understand to av
 | Token usage and cost tracking | Implemented and unit tested |
 | Telegram export | Optional developer configuration |
 | Export session (copy) | Implemented |
-| Data backup/restore on reinstall | Implemented; Android only |
+| App-specific JSON mirrors | Implemented; not uninstall-safe |
 | Audio playback in history | Implemented |
 | Favorites and tags | Implemented |
-| iOS support | Unsupported scaffold |
-| Web support | Unsupported scaffold |
+| Additional platforms | Not included; Android is the explicit product scope |
 | Statistics charts (fl_chart) | Implemented |
 
 ---

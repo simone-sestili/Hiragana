@@ -240,7 +240,8 @@ Audio files are `.m4a` format, recorded at 44100 Hz, 16-bit, AAC encoding (by de
 | Platform | Default path when no custom path is set |
 |---|---|
 | Android | App-specific external directory under `Hiragana/recordings/` |
-| iOS / web | Unsupported scaffolding; storage behaviour is not validated |
+
+No other platform target is currently included in the repository.
 
 Filename pattern: `YYYYMMDD_HHMMSS.m4a` (local time at recording start)
 
