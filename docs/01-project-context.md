@@ -89,10 +89,13 @@ These are the "laws" of the app — things a new developer must understand to av
 - **Block versions are append-only.** Rewriting a block does not overwrite its content; it adds a new `BlockVersion`. Users can always revert to any previous version.
 - **The raw transcription is always preserved.** The original Whisper output is stored in `TranscriptionSession.rawTranscription` and is never modified by AI processing.
 - **AI providers are user-configured at runtime.** No API credentials are bundled with the app. Both Azure OpenAI and Gemini require the user to enter their own keys in Settings before the transcription/rewrite features work.
-- **The Telegram bot token is compile-time configured.** Unlike API keys, the Telegram bot token is set in `telegram_config.dart` (not gitignored in dev, gitignored in prod). The chat ID is user-configured at runtime.
-- **All sessions survive app reinstall.** On startup, if SharedPreferences is empty, the app attempts to restore from an external backup file. See [`lib/data/storage/local_storage_service.dart`](../lib/data/storage/local_storage_service.dart) — `restoreAllIfNeeded()`.
+- **Optional developer integrations are build-time configured.** Telegram export and Better Stack diagnostics read values from `--dart-define-from-file`; they are disabled when values are absent. The Telegram chat ID remains user-configured at runtime.
+- **Persistence has an app-specific fallback.** Sessions and statistics live in
+  SharedPreferences and can be mirrored as JSON under the configured
+  app-specific directory. The mirror can recover an individual missing
+  preference entry, but it is not an uninstall-safe export.
 - **Portrait orientation only.** The app locks orientation to portrait at startup via `SystemChrome.setPreferredOrientations`.
-- **Remote logging is always active.** All significant app events are sent to Better Stack (hardcoded endpoint in `BetterStackLogger`). This includes startup events, transcription calls, and errors.
+- **Remote diagnostics are opt-in.** Better Stack logging is intended for developer-operated builds on physical devices. It sends technical events and aggregate metrics only; user content, identifiers, credentials, paths, endpoints, response bodies, and exception messages are excluded and defensively redacted.
 
 ---
 
@@ -100,20 +103,20 @@ These are the "laws" of the app — things a new developer must understand to av
 
 | Feature | Status |
 |---|---|
-| Voice recording (Android) | Production |
-| Azure OpenAI Whisper transcription | Production |
-| Semantic block segmentation | Production |
-| LLM rewriting (Azure OpenAI GPT-4o) | Production |
-| LLM rewriting (Google Gemini) | Production |
-| Session history with search and filters | Production |
-| Token usage and cost tracking | Production |
-| Telegram notification | Production |
-| Export session (share / copy) | Production |
-| Data backup/restore on reinstall | Production |
-| Audio playback in history | Production |
-| Favorites and tags | Production |
-| iOS support | Production (secondary) |
-| Statistics charts (fl_chart) | Production |
+| Voice recording (Android) | Implemented and tested |
+| Azure OpenAI transcription | Implemented |
+| Semantic block segmentation | Implemented and unit tested |
+| LLM rewriting (Azure OpenAI) | Implemented |
+| LLM rewriting (Google Gemini) | Implemented |
+| Session history with search and filters | Implemented |
+| Token usage and cost tracking | Implemented and unit tested |
+| Telegram export | Optional developer configuration |
+| Export session (copy) | Implemented |
+| App-specific JSON mirrors | Implemented; not uninstall-safe |
+| Audio playback in history | Implemented |
+| Favorites and tags | Implemented |
+| Additional platforms | Not included; Android is the explicit product scope |
+| Statistics charts (fl_chart) | Implemented |
 
 ---
 

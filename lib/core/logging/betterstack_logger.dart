@@ -1,54 +1,120 @@
 import 'dart:convert';
+
 import 'package:http/http.dart' as http;
 
+import '../config/runtime_config.dart';
 
 enum LogLevel { debug, info, warn, error }
 
+/// Optional remote diagnostics for developer-operated builds.
+///
+/// The logger is a no-op unless all Better Stack values are supplied at build
+/// time and `REMOTE_LOGGING_ENABLED` is true. Callers must use stable event
+/// names and metadata rather than user content. [TelemetrySanitizer] provides a
+/// second line of defence for accidentally supplied sensitive fields.
+abstract final class BetterStackLogger {
+  static bool get isEnabled => RuntimeConfig.isRemoteLoggingConfigured;
 
-class BetterStackLogger {
-  
-  static const String _ingestionHost = 'https://s1727065.eu-fsn-3.betterstackdata.com';
-  static const String _sourceToken = 'P3csLxy3HhD37ccH92b3W3gn';
-  
   static Future<void> log(
-    String message, {
-    LogLevel level = LogLevel.debug, // default value
-    Map<String, dynamic>? data,
+    String event, {
+    LogLevel level = LogLevel.debug,
+    Map<String, Object?>? data,
   }) async {
-    final payload = {
-      // Better Stack accepts arbitrary JSON, but "dt" is recommended
+    if (!isEnabled) return;
+
+    final payload = <String, Object?>{
       'dt': DateTime.now().toUtc().toIso8601String(),
-      'message': message,
+      'event': event,
       'level': level.name,
-      'data': data,
       'platform': 'flutter',
+      if (data != null && data.isNotEmpty)
+        'data': TelemetrySanitizer.sanitize(data),
     };
 
     try {
       await http.post(
-        Uri.parse(_ingestionHost),
+        Uri.parse(RuntimeConfig.betterStackIngestionHost),
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': 'Bearer $_sourceToken',
+          'Authorization': 'Bearer ${RuntimeConfig.betterStackSourceToken}',
         },
         body: jsonEncode(payload),
       );
     } catch (_) {
-      // Never crash the app because logging failed
+      // Diagnostics must never affect the user-facing application.
     }
   }
 
+  static Future<void> debug(String event, {Map<String, Object?>? data}) =>
+      log(event, data: data);
 
-  // Helper functions
-  static Future<void> debug(String message, {Map<String, dynamic>? data}) =>
-      log(message, level: LogLevel.debug, data: data);
+  static Future<void> info(String event, {Map<String, Object?>? data}) =>
+      log(event, level: LogLevel.info, data: data);
 
-  static Future<void> info(String message, {Map<String, dynamic>? data}) =>
-      log(message, level: LogLevel.info, data: data);
+  static Future<void> warn(String event, {Map<String, Object?>? data}) =>
+      log(event, level: LogLevel.warn, data: data);
 
-  static Future<void> warn(String message, {Map<String, dynamic>? data}) =>
-      log(message, level: LogLevel.warn, data: data);
+  static Future<void> error(String event, {Map<String, Object?>? data}) =>
+      log(event, level: LogLevel.error, data: data);
+}
 
-  static Future<void> error(String message, {Map<String, dynamic>? data}) =>
-      log(message, level: LogLevel.error, data: data);
+/// Redacts metadata fields that could contain credentials or user content.
+///
+/// Numeric aggregates such as token counts, durations, status codes, and item
+/// counts remain available because they are useful for live debugging without
+/// revealing the underlying recording or transcription.
+abstract final class TelemetrySanitizer {
+  static const String redacted = '<redacted>';
+
+  static const List<String> _sensitiveKeyFragments = [
+    'apikey',
+    'authorization',
+    'secret',
+    'password',
+    'credential',
+    'bottoken',
+    'sourcetoken',
+    'tokenprefix',
+    'chatid',
+    'sessionid',
+    'blockid',
+    'transcription',
+    'prompt',
+    'content',
+    'preview',
+    'body',
+    'payload',
+    'response',
+    'filepath',
+    'filename',
+    'path',
+    'url',
+    'endpoint',
+    'message',
+    'exception',
+    'error',
+  ];
+
+  static Map<String, Object?> sanitize(Map<String, Object?> data) {
+    return data.map((key, value) {
+      if (_isSensitiveKey(key)) {
+        return MapEntry(key, redacted);
+      }
+      return MapEntry(key, _sanitizeValue(value));
+    });
+  }
+
+  static bool _isSensitiveKey(String key) {
+    final normalized = key.toLowerCase().replaceAll(RegExp('[^a-z0-9]'), '');
+    return _sensitiveKeyFragments.any(normalized.contains);
+  }
+
+  static Object? _sanitizeValue(Object? value) {
+    return switch (value) {
+      Map<String, Object?> map => sanitize(map),
+      List<Object?> list => list.map(_sanitizeValue).toList(),
+      String() || num() || bool() || null => value,
+      _ => value.toString(),
+    };
+  }
 }

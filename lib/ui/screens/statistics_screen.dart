@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fl_chart/fl_chart.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_typography.dart';
+import '../../domain/entities/usage_statistics.dart';
 import '../../providers/statistics_providers.dart';
 import '../widgets/statistics_widgets.dart';
 import '../widgets/section_title.dart';
@@ -10,13 +11,13 @@ import '../widgets/section_title.dart';
 /// Statistics screen showing usage analytics.
 class StatisticsScreen extends ConsumerWidget {
   const StatisticsScreen({super.key});
-  
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final stats = ref.watch(statisticsProvider);
     final providerBreakdown = ref.watch(providerBreakdownProvider);
     final theme = Theme.of(context);
-    
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Statistics'),
@@ -37,23 +38,23 @@ class StatisticsScreen extends ConsumerWidget {
           SectionTitle(title: 'Overview'),
           const SizedBox(height: 12),
           _buildOverviewGrid(context, stats),
-          
+
           const SizedBox(height: 24),
-          
+
           // Token usage section
           SectionTitle(title: 'Token Usage'),
           const SizedBox(height: 12),
           _buildTokenUsageCard(stats, providerBreakdown, theme),
-          
+
           const SizedBox(height: 24),
-          
+
           // Trends section
           SectionTitle(title: 'Trends'),
           const SizedBox(height: 12),
           _buildTrendsCard(stats, theme),
-          
+
           const SizedBox(height: 24),
-          
+
           // Cost breakdown
           SectionTitle(title: 'Cost Breakdown'),
           const SizedBox(height: 12),
@@ -62,9 +63,10 @@ class StatisticsScreen extends ConsumerWidget {
       ),
     );
   }
-  
+
   Widget _buildOverviewGrid(BuildContext context, stats) {
-    final double cardWidth = (MediaQuery.of(context).size.width - 24 * 2 - 4) / 2;
+    final double cardWidth =
+        (MediaQuery.of(context).size.width - 24 * 2 - 4) / 2;
     return Wrap(
       spacing: 4,
       runSpacing: 4,
@@ -108,8 +110,12 @@ class StatisticsScreen extends ConsumerWidget {
       ],
     );
   }
-  
-  Widget _buildTokenUsageCard(stats, Map<String, double> breakdown, ThemeData theme) {
+
+  Widget _buildTokenUsageCard(
+    UsageStatistics stats,
+    Map<String, double> breakdown,
+    ThemeData theme,
+  ) {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -185,13 +191,13 @@ class StatisticsScreen extends ConsumerWidget {
       ),
     );
   }
-  
-  Widget _buildTrendsCard(stats, ThemeData theme) {
+
+  Widget _buildTrendsCard(UsageStatistics stats, ThemeData theme) {
     // Generate sample data for chart
     final spots = stats.dailyStats.asMap().entries.map<FlSpot>((entry) {
       return FlSpot(entry.key.toDouble(), entry.value.tokens.toDouble());
     }).toList();
-    
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -207,10 +213,7 @@ class StatisticsScreen extends ConsumerWidget {
                   ),
                 ),
                 const Spacer(),
-                TextButton(
-                  onPressed: () {},
-                  child: const Text('Last 7 days'),
-                ),
+                TextButton(onPressed: () {}, child: const Text('Last 7 days')),
               ],
             ),
             const SizedBox(height: 16),
@@ -232,8 +235,8 @@ class StatisticsScreen extends ConsumerWidget {
       ),
     );
   }
-  
-  Widget _buildCostCard(stats, ThemeData theme) {
+
+  Widget _buildCostCard(UsageStatistics stats, ThemeData theme) {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -242,10 +245,7 @@ class StatisticsScreen extends ConsumerWidget {
           children: [
             Row(
               children: [
-                Icon(
-                  Icons.attach_money,
-                  color: AppColors.success,
-                ),
+                Icon(Icons.attach_money, color: AppColors.success),
                 const SizedBox(width: 8),
                 Text(
                   'Estimated Cost',
@@ -280,7 +280,7 @@ class StatisticsScreen extends ConsumerWidget {
       ),
     );
   }
-  
+
   String _formatNumber(int number) {
     if (number >= 1000000) {
       return '${(number / 1000000).toStringAsFixed(1)}M';
@@ -295,26 +295,23 @@ class _ProviderStat extends StatelessWidget {
   final String name;
   final int tokens;
   final Color color;
-  
+
   const _ProviderStat({
     required this.name,
     required this.tokens,
     required this.color,
   });
-  
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    
+
     return Row(
       children: [
         Container(
           width: 12,
           height: 12,
-          decoration: BoxDecoration(
-            color: color,
-            shape: BoxShape.circle,
-          ),
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
         const SizedBox(width: 8),
         Column(
@@ -343,26 +340,23 @@ class _CostRow extends StatelessWidget {
   final String label;
   final String value;
   final Color color;
-  
+
   const _CostRow({
     required this.label,
     required this.value,
     required this.color,
   });
-  
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    
+
     return Row(
       children: [
         Container(
           width: 8,
           height: 8,
-          decoration: BoxDecoration(
-            color: color,
-            shape: BoxShape.circle,
-          ),
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
         const SizedBox(width: 12),
         Text(

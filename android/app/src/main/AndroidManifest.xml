@@ -1,9 +1,7 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
-    <!-- Storage permissions for API 36 -->
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
-    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" />
-    <!-- Permission to access the internet -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Record voice notes after the user grants runtime consent. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <!-- Reach user-configured AI providers and optional integrations. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="Hiragana"

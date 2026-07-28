@@ -1,68 +1,202 @@
-# Hiragana
+<p align="center">
+  <img src="assets/logo.png" alt="Hiragana logo" width="96">
+</p>
 
-> A voice-first thinking tool that records spoken thoughts, transcribes them via Azure OpenAI, splits the transcription into semantic blocks, and lets users rewrite each block through LLM-powered modes.
+<h1 align="center">Hiragana</h1>
 
----
+<p align="center">
+  Turn unstructured speech into clear, editable notes.
+</p>
 
-## Documentation structure
+<p align="center">
+  <a href="https://github.com/simone-sestili/hiragana/actions/workflows/ci.yml"><img src="https://github.com/simone-sestili/hiragana/actions/workflows/ci.yml/badge.svg" alt="Validate"></a>
+  <a href="https://github.com/simone-sestili/hiragana/releases"><img src="https://img.shields.io/github/v/release/simone-sestili/hiragana?display_name=tag&sort=semver" alt="GitHub Release"></a>
+  <a href="docs/07-permissions-and-platform.md"><img src="https://img.shields.io/badge/platform-Android-3DDC84?logo=android&logoColor=white" alt="Android"></a>
+  <a href="https://flutter.dev"><img src="https://img.shields.io/badge/Flutter-3.38-02569B?logo=flutter&logoColor=white" alt="Flutter 3.38"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Portfolio%20Source%20License-lightgrey" alt="Portfolio Source License"></a>
+</p>
 
-| File | Content |
-|---|---|
-| [01-project-context.md](./docs/01-project-context.md) | Product purpose, domain vocabulary, user workflow, key calculations |
-| [02-architecture.md](./docs/02-architecture.md) | App architecture, layer responsibilities, service topology, deployment |
-| [06-integrations.md](./docs/06-integrations.md) | Azure OpenAI, Google Gemini, BetterStack — how they are integrated |
-| [07-workflows.md](./docs/07-workflows.md) | Recording flow, transcription pipeline, block processing, export |
+Hiragana is an Android voice-notes app that records long-form thoughts,
+transcribes them with Azure OpenAI, divides the result into semantic blocks,
+and lets each block be clarified, compressed, rephrased, or structured with an
+LLM.
 
----
+![Hiragana Android app mockup showing recording, history, and statistics](docs/assets/app-mockup-light.png)
 
-## Quick start for new developers / AI agents
+## Why Hiragana?
 
-### 1. Understand the product purpose
-Read [01-project-context.md](./01-project-context.md) to understand what the app does, its domain vocabulary (`session`, `block`, `version`), and the golden-path workflow.
+Many transcription tools stop at a searchable transcript. Writing assistants,
+on the other hand, usually expect clean text as input. Hiragana connects the
+two: speak naturally first, then refine the result in small, reversible units.
 
-### 2. Orient yourself in the code
-The app follows a clean-architecture layer structure inside `lib/`:
-- `domain/` — entities and service contracts (no external dependencies)
-- `data/` — service implementations (audio, LLM, transcription, storage)
-- `providers/` — Riverpod state glue between data and UI
-- `ui/` — Flutter screens and widgets
+The name is intentional. Hiragana turns sounds into readable symbols; this app
+turns spoken, unstructured thoughts into clear, editable text.
 
-### 3. Understand the data flow
-A recording → transcription → segmentation → block list → LLM rewriting pipeline is the core of the app. Read [07-workflows.md](./07-workflows.md) for the step-by-step.
+The project focuses on four product decisions:
 
-### 4. Configure external APIs
-The app requires API keys for Azure OpenAI (transcription + text processing) or Google Gemini (text processing only). Keys are entered in-app via `SettingsScreen` and persisted in `SharedPreferences`. See [06-integrations.md](./06-integrations.md).
+- **Voice first:** capture an idea before editing interrupts it.
+- **Block-level control:** rewrite one thought without regenerating the whole
+  transcript.
+- **Reversible changes:** preserve the original and keep every rewrite as a
+  version.
+- **Bring your own AI:** configure Azure OpenAI or Google Gemini at runtime.
 
-### 5. Run the app
+## From recording to structured notes
+
+```mermaid
+flowchart LR
+    A[Record or import audio] --> B[Azure transcription]
+    B --> C[Heuristic semantic segmentation]
+    C --> D[Editable thought blocks]
+    D --> E[Azure OpenAI or Gemini rewrite]
+    E --> F[Versioned local notes]
+    F --> G[Copy or send to Telegram]
+```
+
+No transcript or API credential is routed through a Hiragana backend. AI
+requests go directly from the device to the provider selected by the user.
+
+## What is implemented
+
+- Record, pause, resume, cancel, and import audio.
+- Split long recordings through an Android native method channel.
+- Transcribe with Azure OpenAI.
+- Segment prose using sentence boundaries and timestamp pauses.
+- Rewrite individual blocks with multiple modes and strengths.
+- Preserve original text and block version history.
+- Search, rename, favorite, delete, and re-transcribe sessions.
+- Track token usage, estimated cost, and daily activity.
+- Export transcripts to a developer-configured Telegram bot.
+- Persist sessions locally and optionally mirror them as app-specific JSON
+  backups.
+
+## Quickstart
+
+### Requirements
+
+- Flutter `3.38.9` or a compatible stable release
+- Android SDK and an Android emulator or physical device
+- Android API 24 or newer
+
 ```bash
 flutter pub get
 flutter run
 ```
-On first launch the app asks for microphone and storage permissions. Without an Azure API key, transcription and LLM rewriting will not work.
 
----
+The app starts without secrets. Add Azure OpenAI or Gemini credentials from the
+Settings screen when you want to use transcription or rewriting.
 
-## Source code map
+## Optional developer integrations
 
-| What I'm looking for | Where to look |
+Remote diagnostics and Telegram export are disabled in a clean checkout.
+Copy the example only if you operate those integrations yourself:
+
+```bash
+cp config/runtime.example.json config/runtime.local.json
+flutter run --dart-define-from-file=config/runtime.local.json
+```
+
+`config/runtime.local.json` is ignored by Git. It supports:
+
+| Key | Purpose | Default |
+|---|---|---|
+| `REMOTE_LOGGING_ENABLED` | Enables private developer diagnostics | `false` |
+| `BETTERSTACK_INGESTION_HOST` | Better Stack ingestion endpoint | empty |
+| `BETTERSTACK_SOURCE_TOKEN` | Better Stack ingestion credential | empty |
+| `TELEGRAM_BOT_TOKEN` | Bot used by the optional Telegram export | empty |
+
+Remote diagnostics exist to debug behaviour on a physical device after it
+leaves the emulator or an attached development session. They are explicitly
+opt-in and limited to technical events, timings, counts, provider names, and
+status codes. Transcription content, prompts, chat IDs, API keys, endpoints,
+paths, response bodies, and exception messages are not sent. A defensive
+sanitizer also redacts sensitive metadata keys before transport.
+
+Build-time values can still be extracted from a distributed mobile binary.
+Use this feature only for private developer builds with a restricted,
+rotatable ingestion token—not as a general-purpose production telemetry
+system.
+
+## Quality checks
+
+```bash
+dart format --output=none --set-exit-if-changed lib test
+flutter analyze --fatal-infos
+flutter test --coverage
+```
+
+The test suite covers the semantic segmenter, entity versioning and
+serialization, local persistence, usage accounting, pricing, Telegram message
+boundaries, telemetry redaction, result handling, and application bootstrap.
+GitHub Actions runs the same checks, enforces a 25% line-coverage baseline, and
+builds a debug APK on every push and pull request. The baseline is intentionally
+ratchetable as platform and UI seams become easier to isolate.
+
+## Architecture
+
+```text
+assets/         # images bundled with the Flutter application
+docs/
+└── assets/     # screenshots and repository-only presentation media
+lib/
+├── core/       # theme, configuration, logging, errors, shared utilities
+├── data/       # audio, API clients, segmentation, Telegram, local storage
+├── domain/     # entities and service contracts
+├── providers/  # Riverpod state and dependency wiring
+└── ui/         # navigation, screens, widgets, animations
+```
+
+The domain layer contains immutable value objects and service contracts. Data
+services own platform and network concerns. Riverpod providers assemble those
+services into UI-facing state.
+
+See the deeper technical documentation:
+
+| Document | Content |
 |---|---|
-| App bootstrap and initialization | [`lib/main.dart`](../lib/main.dart) |
-| Domain entities (Session, Block, Settings…) | [`lib/domain/entities/`](../lib/domain/entities/) |
-| Service contracts (interfaces) | [`lib/domain/services/`](../lib/domain/services/) |
-| Audio recording implementation | [`lib/data/audio/audio_recorder_service.dart`](../lib/data/audio/audio_recorder_service.dart) |
-| Audio chunking (native channel) | [`lib/data/audio/audio_chunker.dart`](../lib/data/audio/audio_chunker.dart) |
-| Azure transcription implementation | [`lib/data/services/azure_transcription_service.dart`](../lib/data/services/azure_transcription_service.dart) |
-| Semantic segmentation logic | [`lib/data/services/semantic_segmenter_impl.dart`](../lib/data/services/semantic_segmenter_impl.dart) |
-| LLM manager (provider switching) | [`lib/data/llm/llm_manager.dart`](../lib/data/llm/llm_manager.dart) |
-| Azure OpenAI LLM implementation | [`lib/data/llm/azure_openai_service.dart`](../lib/data/llm/azure_openai_service.dart) |
-| Google Gemini LLM implementation | [`lib/data/llm/google_gemini_service.dart`](../lib/data/llm/google_gemini_service.dart) |
-| All LLM prompt templates | [`lib/data/llm/prompt_templates.dart`](../lib/data/llm/prompt_templates.dart) |
-| Local persistence (SharedPreferences) | [`lib/data/storage/local_storage_service.dart`](../lib/data/storage/local_storage_service.dart) |
-| Riverpod providers | [`lib/providers/`](../lib/providers/) |
-| Home screen (recording UI) | [`lib/ui/screens/home_screen.dart`](../lib/ui/screens/home_screen.dart) |
-| Block editor screen | [`lib/ui/screens/block_editor_screen.dart`](../lib/ui/screens/block_editor_screen.dart) |
-| History screen | [`lib/ui/screens/history_screen.dart`](../lib/ui/screens/history_screen.dart) |
-| Settings screen | [`lib/ui/screens/settings_screen.dart`](../lib/ui/screens/settings_screen.dart) |
-| App theme and colors | [`lib/core/constants/`](../lib/core/constants/) |
-| Remote logger (BetterStack) | [`lib/core/logging/betterstack_logger.dart`](../lib/core/logging/betterstack_logger.dart) |
-| Token pricing configuration | [`lib/core/constants/token_pricing.dart`](../lib/core/constants/token_pricing.dart) |
+| [Project context](docs/01-project-context.md) | Product goal, vocabulary, golden path |
+| [Architecture](docs/02-architecture.md) | Layers, providers, dependencies, build |
+| [Screens and navigation](docs/03-screens-and-navigation.md) | UI states and interactions |
+| [Data model](docs/04-data-model.md) | Sessions, blocks, versions, statistics |
+| [Features](docs/05-features.md) | Implemented behaviour and limitations |
+| [Integrations](docs/06-integrations.md) | Azure, Gemini, Telegram, Better Stack |
+| [Platform](docs/07-permissions-and-platform.md) | Android permissions and native code |
+| [Configuration](docs/08-configuration.md) | Runtime settings and private build values |
+
+## Platform status
+
+**Android is the only supported and tested platform.** Unused generated iOS and
+web scaffolding has been removed so the repository reflects its real support
+surface. Supporting another target would require a tested replacement for the
+Android-native audio splitting channel, platform-specific permission handling,
+and a dedicated CI job.
+
+## Known trade-offs
+
+- Azure transcription and Azure chat currently share one deployment name.
+- User-provided API credentials are stored in `SharedPreferences`; a production
+  security hardening pass should move them to platform secure storage.
+- Session JSON is stored in `SharedPreferences`, which is practical for this
+  personal-scale prototype but not a long-term database strategy.
+- App-specific recordings and JSON backups are removed when the app is
+  uninstalled. A user-controlled Storage Access Framework export is planned.
+- There is no hosted demo because the primary experience depends on microphone,
+  storage, and user-owned AI credentials. A recorded walkthrough is planned.
+
+## Release model
+
+`pubspec.yaml` is the source of truth for the application version. After CI
+succeeds on the default branch, the release workflow creates the matching
+`vMAJOR.MINOR.PATCH` tag and GitHub Release if it does not already exist.
+
+## License
+
+Copyright © 2026 Simone Sestili. All rights reserved.
+
+The source is public for portfolio review and technical evaluation, but it is
+**not open source**. No permission is granted to reuse, modify, redistribute,
+deploy, or sell the code, logo, name, or visual identity. See [LICENSE](LICENSE).
+
+Issues containing feedback or reproducible bug reports are welcome. Pull
+requests require prior agreement because accepting contributions affects
+copyright ownership.

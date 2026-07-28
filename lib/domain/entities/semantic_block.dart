@@ -1,7 +1,7 @@
 import 'package:equatable/equatable.dart';
 
 /// Represents a single version of a semantic block's content.
-/// 
+///
 /// The versioning system allows users to:
 /// - Undo/redo changes
 /// - Compare different AI rewrites
@@ -9,34 +9,34 @@ import 'package:equatable/equatable.dart';
 class BlockVersion extends Equatable {
   /// Unique identifier for this version
   final String id;
-  
+
   /// The text content for this version
   final String text;
-  
+
   /// When this version was created
   final DateTime createdAt;
-  
+
   /// What operation created this version
   final BlockVersionType type;
-  
+
   /// AI rewrite mode used (if applicable)
   final String? rewriteMode;
-  
+
   /// Provider used for this version (if AI-generated)
   final String? provider;
-  
+
   /// Model used for this version (if AI-generated)
   final String? model;
-  
+
   /// Input tokens used (if AI-generated)
   final int? inputTokens;
-  
+
   /// Output tokens used (if AI-generated)
   final int? outputTokens;
-  
+
   /// Processing time in milliseconds
   final int? processingTimeMs;
-  
+
   const BlockVersion({
     required this.id,
     required this.text,
@@ -49,14 +49,22 @@ class BlockVersion extends Equatable {
     this.outputTokens,
     this.processingTimeMs,
   });
-  
+
   /// Total tokens for this version
   int get totalTokens => (inputTokens ?? 0) + (outputTokens ?? 0);
-  
+
   @override
   List<Object?> get props => [
-    id, text, createdAt, type, rewriteMode, provider, model,
-    inputTokens, outputTokens, processingTimeMs,
+    id,
+    text,
+    createdAt,
+    type,
+    rewriteMode,
+    provider,
+    model,
+    inputTokens,
+    outputTokens,
+    processingTimeMs,
   ];
 }
 
@@ -64,40 +72,40 @@ class BlockVersion extends Equatable {
 enum BlockVersionType {
   /// Original transcription
   original('Original'),
-  
+
   /// AI simplified
   simplified('Simplified'),
-  
+
   /// AI clarified
   clarified('Clarified'),
-  
+
   /// AI compressed
   compressed('Compressed'),
-  
+
   /// AI expanded
   expanded('Expanded'),
-  
+
   /// AI rephrased
   rephrased('Rephrased'),
-  
+
   /// AI structured
   structured('Structured'),
-  
+
   /// Executive summary
   executive('Executive'),
-  
+
   /// Notes format
   notes('Notes'),
-  
+
   /// User manual edit
   manual('Manual Edit'),
-  
+
   /// Merged from other blocks
   merged('Merged'),
-  
+
   /// Reverted to previous
   reverted('Reverted');
-  
+
   final String displayName;
   const BlockVersionType(this.displayName);
 }
@@ -106,22 +114,22 @@ enum BlockVersionType {
 enum BlockStatus {
   /// Just created, not processed
   raw('Raw'),
-  
+
   /// Currently being processed by AI
   processing('Processing...'),
-  
+
   /// Successfully processed
   processed('Processed'),
-  
+
   /// Processing failed
   failed('Failed');
-  
+
   final String displayName;
   const BlockStatus(this.displayName);
 }
 
 /// A semantic block representing a coherent chunk of thought.
-/// 
+///
 /// This is the CORE unit of the Hiragana system.
 /// Each block:
 /// - Contains the raw transcription
@@ -131,49 +139,49 @@ enum BlockStatus {
 class SemanticBlock extends Equatable {
   /// Unique identifier
   final String id;
-  
+
   /// Parent transcription session ID
   final String sessionId;
-  
+
   /// Order index within the session
   final int orderIndex;
-  
+
   /// Original raw transcription text (NEVER modified)
   final String rawText;
-  
+
   /// Complete version history
   final List<BlockVersion> versions;
-  
+
   /// Index of the currently active version
   final int activeVersionIndex;
-  
+
   /// Current processing status
   final BlockStatus status;
-  
+
   /// Error message if processing failed
   final String? errorMessage;
-  
+
   /// When this block was created
   final DateTime createdAt;
-  
+
   /// When this block was last modified
   final DateTime updatedAt;
-  
+
   /// Start timestamp in the audio (if available)
   final Duration? audioStartTime;
-  
+
   /// End timestamp in the audio (if available)
   final Duration? audioEndTime;
-  
+
   /// Confidence score from transcription (0-1)
   final double? confidenceScore;
-  
+
   /// Detected language code
   final String? languageCode;
-  
+
   /// Custom metadata
   final Map<String, dynamic>? metadata;
-  
+
   const SemanticBlock({
     required this.id,
     required this.sessionId,
@@ -191,34 +199,31 @@ class SemanticBlock extends Equatable {
     this.languageCode,
     this.metadata,
   });
-  
+
   /// Gets the currently active version
   BlockVersion get activeVersion => versions[activeVersionIndex];
-  
+
   /// Gets the current display text
   String get currentText => activeVersion.text;
-  
+
   /// Whether this block has been processed (has more than just the original)
   bool get hasBeenProcessed => versions.length > 1;
-  
+
   /// Whether we can undo (go to previous version)
   bool get canUndo => activeVersionIndex > 0;
-  
+
   /// Whether we can redo (go to next version)
   bool get canRedo => activeVersionIndex < versions.length - 1;
-  
+
   /// Total tokens used across all versions
-  int get totalTokensUsed => versions.fold(
-    0, 
-    (sum, v) => sum + v.totalTokens,
-  );
-  
+  int get totalTokensUsed => versions.fold(0, (sum, v) => sum + v.totalTokens);
+
   /// Word count of current text
   int get wordCount => currentText.split(RegExp(r'\s+')).length;
-  
+
   /// Character count of current text
   int get characterCount => currentText.length;
-  
+
   /// Creates a new block with an added version
   SemanticBlock addVersion(BlockVersion version) {
     return copyWith(
@@ -227,30 +232,27 @@ class SemanticBlock extends Equatable {
       updatedAt: DateTime.now(),
     );
   }
-  
+
   /// Creates a new block with a different active version
   SemanticBlock setActiveVersion(int index) {
     if (index < 0 || index >= versions.length) {
       throw RangeError('Version index out of range');
     }
-    return copyWith(
-      activeVersionIndex: index,
-      updatedAt: DateTime.now(),
-    );
+    return copyWith(activeVersionIndex: index, updatedAt: DateTime.now());
   }
-  
+
   /// Undo - go to previous version
   SemanticBlock undo() {
     if (!canUndo) return this;
     return setActiveVersion(activeVersionIndex - 1);
   }
-  
+
   /// Redo - go to next version
   SemanticBlock redo() {
     if (!canRedo) return this;
     return setActiveVersion(activeVersionIndex + 1);
   }
-  
+
   SemanticBlock copyWith({
     int? orderIndex,
     List<BlockVersion>? versions,
@@ -282,25 +284,29 @@ class SemanticBlock extends Equatable {
       metadata: metadata ?? this.metadata,
     );
   }
-  
+
   /// JSON serialization
   Map<String, dynamic> toJson() => {
     'id': id,
     'sessionId': sessionId,
     'orderIndex': orderIndex,
     'rawText': rawText,
-    'versions': versions.map((v) => {
-        'id': v.id,
-        'text': v.text,
-        'createdAt': v.createdAt.toIso8601String(),
-        'type': v.type.name,
-        'rewriteMode': v.rewriteMode,
-        'provider': v.provider,
-        'model': v.model,
-        'inputTokens': v.inputTokens,
-        'outputTokens': v.outputTokens,
-        'processingTimeMs': v.processingTimeMs,
-      }).toList(),
+    'versions': versions
+        .map(
+          (v) => {
+            'id': v.id,
+            'text': v.text,
+            'createdAt': v.createdAt.toIso8601String(),
+            'type': v.type.name,
+            'rewriteMode': v.rewriteMode,
+            'provider': v.provider,
+            'model': v.model,
+            'inputTokens': v.inputTokens,
+            'outputTokens': v.outputTokens,
+            'processingTimeMs': v.processingTimeMs,
+          },
+        )
+        .toList(),
     'activeVersionIndex': activeVersionIndex,
     'status': status.name,
     'errorMessage': errorMessage,
@@ -312,7 +318,7 @@ class SemanticBlock extends Equatable {
     'languageCode': languageCode,
     'metadata': metadata,
   };
-  
+
   /// JSON deserialization
   factory SemanticBlock.fromJson(Map<String, dynamic> json) {
     final versions = (json['versions'] as List).map((v) {
@@ -333,7 +339,7 @@ class SemanticBlock extends Equatable {
         processingTimeMs: map['processingTimeMs'] as int?,
       );
     }).toList();
-    
+
     return SemanticBlock(
       id: json['id'] as String,
       sessionId: json['sessionId'] as String,
@@ -359,11 +365,23 @@ class SemanticBlock extends Equatable {
       metadata: json['metadata'] as Map<String, dynamic>?,
     );
   }
-  
+
   @override
   List<Object?> get props => [
-    id, sessionId, orderIndex, rawText, versions, activeVersionIndex,
-    status, errorMessage, createdAt, updatedAt, audioStartTime,
-    audioEndTime, confidenceScore, languageCode, metadata,
+    id,
+    sessionId,
+    orderIndex,
+    rawText,
+    versions,
+    activeVersionIndex,
+    status,
+    errorMessage,
+    createdAt,
+    updatedAt,
+    audioStartTime,
+    audioEndTime,
+    confidenceScore,
+    languageCode,
+    metadata,
   ];
 }

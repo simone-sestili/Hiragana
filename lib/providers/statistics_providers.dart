@@ -4,7 +4,7 @@ import '../data/storage/local_storage_service.dart';
 import 'service_providers.dart';
 
 /// Statistics state notifier
-/// 
+///
 /// Loads persisted statistics from storage on init and persists
 /// every update so data survives app restarts and updates.
 class StatisticsNotifier extends Notifier<UsageStatistics> {
@@ -18,12 +18,12 @@ class StatisticsNotifier extends Notifier<UsageStatistics> {
   }
 
   LocalStorageService get _storage => ref.read(localStorageProvider);
-  
+
   void updateStatistics(UsageStatistics stats) {
     state = stats;
     _persist();
   }
-  
+
   void addTokenUsage({
     required int inputTokens,
     required int outputTokens,
@@ -39,8 +39,8 @@ class StatisticsNotifier extends Notifier<UsageStatistics> {
       totalCharacters: state.totalCharacters,
       totalTokens: state.totalTokens + tokens,
       totalOutputTokens: state.totalOutputTokens + outputTokens,
-      azureTokens: provider == 'azure' 
-          ? state.azureTokens + tokens 
+      azureTokens: provider == 'azure'
+          ? state.azureTokens + tokens
           : state.azureTokens,
       azureOutputTokens: provider == 'azure'
           ? state.azureOutputTokens + outputTokens
@@ -58,7 +58,11 @@ class StatisticsNotifier extends Notifier<UsageStatistics> {
       geminiEstimatedCost: provider == 'gemini'
           ? state.geminiEstimatedCost + cost
           : state.geminiEstimatedCost,
-      dailyStats: _updateDailyStats(state.dailyStats, tokens: tokens, cost: cost),
+      dailyStats: _updateDailyStats(
+        state.dailyStats,
+        tokens: tokens,
+        cost: cost,
+      ),
       weeklyStats: state.weeklyStats,
       monthlyStats: state.monthlyStats,
       mostUsedMode: state.mostUsedMode,
@@ -71,7 +75,7 @@ class StatisticsNotifier extends Notifier<UsageStatistics> {
     );
     _persist();
   }
-  
+
   void addSession({
     required Duration duration,
     required int words,
@@ -87,7 +91,7 @@ class StatisticsNotifier extends Notifier<UsageStatistics> {
     final newTotalWords = state.totalWords + words;
     final newTotalBlocks = state.totalBlocks + blocks;
     final newTotalTokens = state.totalTokens + totalNewTokens;
-    
+
     state = UsageStatistics(
       totalRecordingTime: newTotalRecordingTime,
       totalSessions: newTotalSessions,
@@ -135,7 +139,7 @@ class StatisticsNotifier extends Notifier<UsageStatistics> {
     );
     _persist();
   }
-  
+
   /// Update daily statistics for today
   List<DailyStatistics> _updateDailyStats(
     List<DailyStatistics> current, {
@@ -147,13 +151,15 @@ class StatisticsNotifier extends Notifier<UsageStatistics> {
   }) {
     final today = DateTime.now();
     final todayKey = DateTime(today.year, today.month, today.day);
-    
+
     final updated = [...current];
-    final existingIndex = updated.indexWhere((d) =>
-        d.date.year == todayKey.year &&
-        d.date.month == todayKey.month &&
-        d.date.day == todayKey.day);
-    
+    final existingIndex = updated.indexWhere(
+      (d) =>
+          d.date.year == todayKey.year &&
+          d.date.month == todayKey.month &&
+          d.date.day == todayKey.day,
+    );
+
     if (existingIndex >= 0) {
       final existing = updated[existingIndex];
       updated[existingIndex] = DailyStatistics(
@@ -165,28 +171,30 @@ class StatisticsNotifier extends Notifier<UsageStatistics> {
         cost: existing.cost + cost,
       );
     } else {
-      updated.add(DailyStatistics(
-        date: todayKey,
-        sessions: sessions,
-        tokens: tokens,
-        recordingTime: recordingTime,
-        words: words,
-        cost: cost,
-      ));
+      updated.add(
+        DailyStatistics(
+          date: todayKey,
+          sessions: sessions,
+          tokens: tokens,
+          recordingTime: recordingTime,
+          words: words,
+          cost: cost,
+        ),
+      );
       // Keep only last 30 days
       if (updated.length > 30) {
         updated.sort((a, b) => a.date.compareTo(b.date));
         updated.removeRange(0, updated.length - 30);
       }
     }
-    
+
     return updated;
   }
-  
+
   void _persist() {
     _storage.saveStatistics(state);
   }
-  
+
   void reset() {
     state = const UsageStatistics();
     _persist();
@@ -194,17 +202,22 @@ class StatisticsNotifier extends Notifier<UsageStatistics> {
 }
 
 /// Statistics provider
-final statisticsProvider = NotifierProvider<StatisticsNotifier, UsageStatistics>(StatisticsNotifier.new);
+final statisticsProvider =
+    NotifierProvider<StatisticsNotifier, UsageStatistics>(
+      StatisticsNotifier.new,
+    );
 
 /// Total tokens used today
 final todayTokensProvider = Provider<int>((ref) {
   final stats = ref.watch(statisticsProvider);
   final today = DateTime.now();
-  final todayStats = stats.dailyStats.where((d) =>
-      d.date.year == today.year &&
-      d.date.month == today.month &&
-      d.date.day == today.day);
-  
+  final todayStats = stats.dailyStats.where(
+    (d) =>
+        d.date.year == today.year &&
+        d.date.month == today.month &&
+        d.date.day == today.day,
+  );
+
   if (todayStats.isEmpty) return 0;
   return todayStats.first.tokens;
 });
@@ -213,11 +226,11 @@ final todayTokensProvider = Provider<int>((ref) {
 final providerBreakdownProvider = Provider<Map<String, double>>((ref) {
   final stats = ref.watch(statisticsProvider);
   final total = stats.totalOutputTokens;
-  
+
   if (total == 0) {
     return {'Azure': 0.5, 'Gemini': 0.5};
   }
-  
+
   return {
     'Azure': stats.azureOutputTokens / total,
     'Gemini': stats.geminiOutputTokens / total,

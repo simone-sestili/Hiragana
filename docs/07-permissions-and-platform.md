@@ -1,180 +1,88 @@
-# Hiragana — Permissions and Platform
+# Hiragana — Android Platform and Permissions
 
-> Purpose: document the runtime permissions required, file system paths used, platform-specific configurations, and anything that differs between Android and iOS.
-> Source files: [`android/app/src/main/AndroidManifest.xml`](../android/app/src/main/AndroidManifest.xml), [`ios/Runner/Info.plist`](../ios/Runner/Info.plist), [`android/app/build.gradle.kts`](../android/app/build.gradle.kts), [`lib/main.dart`](../lib/main.dart)
+> Android is the only supported and tested platform. Unused iOS and web
+> scaffolding has been removed so the repository matches its actual support
+> surface.
 
----
-
-## 1. Runtime permissions
-
-### Android permissions
-
-| Permission | Where declared | When requested | Why |
-|---|---|---|---|
-| `RECORD_AUDIO` | Injected by the `record` plugin's own `AndroidManifest.xml` (not in `app/src/main/AndroidManifest.xml`) | On first recording attempt | Required to access the device microphone |
-| `READ_EXTERNAL_STORAGE` | `app/src/main/AndroidManifest.xml` | On app startup (`_requestStoragePermission()` in `main.dart`) | Read audio files from the configured storage path |
-| `WRITE_EXTERNAL_STORAGE` | `app/src/main/AndroidManifest.xml` | On app startup | Write recorded audio files to external storage |
-| `MANAGE_EXTERNAL_STORAGE` | `app/src/main/AndroidManifest.xml` (with `tools:ignore="ScopedStorage"`) | On app startup | Broad file access needed for user-selectable storage paths on Android 11+ |
-| `INTERNET` | `app/src/main/AndroidManifest.xml` | Implicit — no runtime request | Required for all API calls (Azure, Gemini, Telegram, Better Stack) |
-
-> **Note on `RECORD_AUDIO`:** This permission is **not listed** in the app's own `AndroidManifest.xml`. It is injected via manifest merger from the `record` plugin's library manifest. The permission is still present in the merged final manifest and is requested at runtime by the `AudioRecorderServiceImpl.hasPermission()` check before recording starts.
-
-> **Note on `MANAGE_EXTERNAL_STORAGE`:** This is a special permission on Android 11+ that requires the user to be directed to the system Settings app to grant it. The app uses `permission_handler`'s `requestManageExternalStoragePermission()` for this flow. The `tools:ignore="ScopedStorage"` lint suppression is intentional — the app genuinely requires broad storage access for user-selected recording paths.
-
-### iOS permissions
-
-| Permission | Where declared | When requested | Why |
-|---|---|---|---|
-| `NSMicrophoneUsageDescription` | `ios/Runner/Info.plist` | On first recording attempt | Access microphone for audio recording |
-| `NSPhotoLibraryAddUsageDescription` | `ios/Runner/Info.plist` (if present) | When saving to photo library | Not the primary use case; present as a precaution |
-
-Usage descriptions (the human-readable explanation shown in the system permission dialog) are configured in `ios/Runner/Info.plist`.
-
-### Permission request flow (startup)
-
-`main()` calls `_requestStoragePermission()` before `runApp()`. This function:
-1. Calls `permission_handler`'s `Permission.storage.request()` for Android < 13
-2. On Android 13+, calls individual media permissions (`READ_MEDIA_AUDIO`, etc.)
-3. On Android 11+, requests `MANAGE_EXTERNAL_STORAGE` if storage is needed
-
-Microphone permission is not requested at startup; it is requested lazily on the first recording attempt by `AudioRecorderServiceImpl.hasPermission()`.
-
----
-
-## 2. File system paths
-
-### Audio recording paths
-
-| Platform | Default path (no user config) | Custom path |
-|---|---|---|
-| Android | `/storage/emulated/0/Recordings/Hiragana/recordings/` | User-selected directory from Settings (via `file_picker`) |
-| iOS | `<NSApplicationSupportDirectory>/Recordings/Hiragana/recordings/` | Same as Android |
-
-The default Android path writes to external storage, making recordings accessible from the Files app and other apps without the app being uninstalled.
-
-The default iOS path writes to the app's sandbox Application Support directory. Files are not accessible from Files app by default.
-
-### Audio filename format
-
-```
-YYYYMMDD_HHMMSS.m4a
-```
-
-Examples:
-- `20241015_143022.m4a` — recorded on October 15, 2024 at 14:30:22
-
-### Backup file path
-
-The backup file used by `restoreAllIfNeeded()` is located at:
-
-| Platform | Path |
-|---|---|
-| Android | `{configuredStoragePath}/hiragana_backup.json` (or default path) |
-| iOS | `<ApplicationDocumentsDirectory>/hiragana_backup.json` |
-
----
-
-## 3. Android configuration
-
-**File:** [`android/app/src/main/AndroidManifest.xml`](../android/app/src/main/AndroidManifest.xml)
-
-### App element
-
-| Attribute | Value | Notes |
-|---|---|---|
-| `android:label` | `"Hiragana"` | App name shown in launcher and task switcher |
-| `android:icon` | `@mipmap/ic_launcher` | Adaptive icon in `mipmap-*` directories |
-| `android:enableOnBackInvokedCallback` | `true` | Enables predictive back gesture (Android 13+) |
-
-### Main activity element
-
-| Attribute | Value | Notes |
-|---|---|---|
-| `android:launchMode` | `singleTop` | Prevents duplicate instances on launch intent |
-| `android:theme` | `@style/LaunchTheme` | Splash screen theme |
-| `android:windowSoftInputMode` | `adjustResize` | Keyboard pushes content up (not covered) |
-
-### Build configuration
-
-**File:** [`android/app/build.gradle.kts`](../android/app/build.gradle.kts)
-
-Key settings:
+## 1. Minimum platform
 
 | Setting | Value |
 |---|---|
-| `compileSdk` | 35 |
-| `minSdk` | 21 (Android 5.0) |
-| `targetSdk` | 35 |
-| `applicationId` | `com.simosfz.hiragana` (verify in file) |
-| `versionCode` | 5 (build number) |
-| `versionName` | `"1.3.0"` |
+| Android application ID | `com.simos.hiragana` |
+| Minimum SDK | API 24 |
+| Orientation | Portrait |
+| Java compatibility | Java 17 |
 
----
+Configuration lives in
+[`android/app/build.gradle.kts`](../android/app/build.gradle.kts).
 
-## 4. iOS configuration
+## 2. Permissions
 
-**File:** [`ios/Runner/Info.plist`](../ios/Runner/Info.plist)
+Declared in
+[`android/app/src/main/AndroidManifest.xml`](../android/app/src/main/AndroidManifest.xml):
 
-### Key entries
-
-| Key | Value |
+| Permission | Purpose |
 |---|---|
-| `CFBundleDisplayName` | `Hiragana` |
-| `CFBundleShortVersionString` | `1.3.0` |
-| `CFBundleVersion` | `5` |
-| `NSMicrophoneUsageDescription` | (usage description string) |
-| `UIRequiredDeviceCapabilities` | `arm64` |
-| `UISupportedInterfaceOrientations` | `UIInterfaceOrientationPortrait`, `UIInterfaceOrientationPortraitUpsideDown` |
+| `INTERNET` | Azure, Gemini, Telegram, and optional diagnostics |
+| `RECORD_AUDIO` | Capture voice notes after runtime consent |
 
----
+Microphone access is requested by the `record` plugin when recording starts.
+Imported audio is selected through Android's system picker. Recordings and JSON
+backups stay in the app-specific external directory returned by
+`getExternalStorageDirectory()`, which does not require broad storage access.
 
-## 5. Orientation locking
+Hiragana does not request `READ_EXTERNAL_STORAGE`, `WRITE_EXTERNAL_STORAGE`, or
+`MANAGE_EXTERNAL_STORAGE`. A future user-controlled export should use Android's
+Storage Access Framework rather than reintroducing broad permissions.
 
-**File:** [`lib/main.dart`](../lib/main.dart)
+## 3. Storage layout
 
-Orientation is locked at startup via:
+The default Android recording location is derived from
+`getExternalStorageDirectory()` and organized as:
 
-```dart
-SystemChrome.setPreferredOrientations([
-  DeviceOrientation.portraitUp,
-  DeviceOrientation.portraitDown,
-]);
+```text
+Hiragana/
+├── recordings/
+├── transcripts/
+└── data/
+    ├── sessions.json
+    └── statistics.json
 ```
 
-This is a runtime lock in addition to the `UISupportedInterfaceOrientations` entry in `Info.plist`. The app never renders in landscape mode.
+The `data/` backup is created only when a storage path is configured. Settings
+and provider credentials are not included. Because this is app-specific
+storage, Android may remove it when the application is uninstalled.
 
----
+## 4. Native audio splitting
 
-## 6. Edge-to-edge display
+Long-recording splitting uses the method channel:
 
-**File:** [`lib/main.dart`](../lib/main.dart)
-
-Edge-to-edge display is enabled at startup:
-
-```dart
-SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+```text
+com.simos.hiragana/audio_split
 ```
 
-The bottom navigation bar floats above the system navigation bar using appropriate padding. Status bar icons adapt to the active theme (dark icons on light background, light icons on dark background).
+Dart entry point:
+[`audio_chunker.dart`](../lib/data/audio/audio_chunker.dart)
 
----
+Android implementation:
+[`AudioSplitHandler.kt`](../android/app/src/main/kotlin/com/simos/hiragana/AudioSplitHandler.kt)
 
-## 7. Wakelock
+The Kotlin handler uses Android media APIs to divide an audio file into
+temporary chunks. Dart transcribes those chunks in order and deletes temporary
+files afterward.
 
-**Package:** `wakelock_plus ^1.2.8`  
-**File:** `RecordingNotifier` in [`lib/providers/session_providers.dart`](../lib/providers/session_providers.dart)
+This native implementation is the main reason additional platform targets are
+not currently included: they would require an equivalent, tested audio-split
+implementation.
 
-The screen is kept awake during active recording if `AppSettings.keepScreenAwake` is `true` (default: `true`). The wakelock is acquired on `startRecording()` and released on `stopRecording()` or on any terminal recording state (failure, cancellation).
+## 5. Platform roadmap
 
-If `keepScreenAwake` is `false`, the device's normal screen timeout applies during recording. The wakelock is never acquired.
+Adding another platform requires all of the following, not only running
+`flutter create` to regenerate scaffolding:
 
----
-
-## 8. Audio session (iOS)
-
-The `audio_session` package (dependency of `just_audio`) configures the iOS `AVAudioSession` for the correct category when recording or playing back audio. This ensures:
-- Recording mutes other audio (uses `AVAudioSessionCategoryRecord`)
-- Playback respects the ringer/silent switch (uses `AVAudioSessionCategoryPlayback`)
-- Audio interruptions (phone calls, Siri) are handled gracefully
-
-No explicit `audio_session` configuration code is needed in the app — `just_audio` and `record` handle this internally.
+- audio recording and playback validation;
+- import and persistence behaviour;
+- a native or platform-neutral long-audio splitting implementation;
+- permission UX;
+- integration and smoke tests in CI;
+- an explicit update to the support statement in the README.

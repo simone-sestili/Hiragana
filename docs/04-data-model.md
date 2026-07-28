@@ -239,16 +239,24 @@ Audio files are `.m4a` format, recorded at 44100 Hz, 16-bit, AAC encoding (by de
 
 | Platform | Default path when no custom path is set |
 |---|---|
-| Android | `/storage/emulated/0/Recordings/Hiragana/recordings/` |
-| iOS | `<NSApplicationSupportDirectory>/Recordings/Hiragana/recordings/` |
+| Android | App-specific external directory under `Hiragana/recordings/` |
+
+No other platform target is currently included in the repository.
 
 Filename pattern: `YYYYMMDD_HHMMSS.m4a` (local time at recording start)
 
-When the user configures a custom storage path in Settings (`AppSettings.storagePath`), that path replaces the default. The path is validated by the `permission_handler` before use.
+When the user initializes the storage location in Settings
+(`AppSettings.storagePath`), Hiragana uses a subdirectory of the
+platform-provided app-specific directory. No broad storage permission is
+required.
 
 ### Backup file
 
-On app reinstall, if SharedPreferences is empty, `restoreAllIfNeeded()` in `LocalStorageService` looks for a backup file on external storage. The backup path and format are defined in `LocalStorageService`. See the restore logic in [`lib/data/storage/local_storage_service.dart`](../lib/data/storage/local_storage_service.dart).
+`LocalStorageService` can mirror sessions and statistics as JSON below the
+configured app-specific path. `restoreAllIfNeeded()` uses those mirrors only
+when the corresponding SharedPreferences entry is missing and the configured
+directory still exists. This is a local recovery aid, not an uninstall-safe
+export. See [`local_storage_service.dart`](../lib/data/storage/local_storage_service.dart).
 
 ---
 

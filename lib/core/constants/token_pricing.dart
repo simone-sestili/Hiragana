@@ -14,6 +14,7 @@
 ///
 /// Last updated: 2026-02-16
 /// ═══════════════════════════════════════════════════════════════════════════
+library;
 
 /// Pricing entry for a specific deployment/model
 class ModelPricing {
@@ -58,7 +59,6 @@ abstract final class TokenPricingConfig {
   /// All configured model pricings
   static const List<ModelPricing> models = [
     // ─── Azure OpenAI ────────────────────────────────────────────────────
-
     ModelPricing(
       displayName: 'GPT-4o Transcribe',
       provider: 'azure',
@@ -76,7 +76,6 @@ abstract final class TokenPricingConfig {
     ),
 
     // ─── Google Gemini ───────────────────────────────────────────────────
-
     ModelPricing(
       displayName: 'Gemini 2.0 Flash',
       provider: 'gemini',

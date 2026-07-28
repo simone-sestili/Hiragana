@@ -24,12 +24,12 @@ import '../../core/logging/betterstack_logger.dart';
 import '../../data/services/telegram_service.dart';
 
 /// Home screen with the central recording button.
-/// 
+///
 /// This is the primary interface for voice capture.
 /// Design focus: minimal chrome, calm, premium feel.
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
-  
+
   @override
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
@@ -38,35 +38,34 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     with SingleTickerProviderStateMixin {
   late AnimationController _tipController;
   int _currentTip = 0;
-  
+
   // For undo delete functionality
   AudioRecording? _pendingDeleteRecording;
   Timer? _deleteTimer;
-  
+
   final List<String> _tips = [
     'Tap to start recording your thoughts',
     'Speak naturally, we\'ll handle the rest',
     'Your voice becomes structured text',
     'Think out loud, clarify later',
   ];
-  
+
   @override
   void initState() {
     super.initState();
-    _tipController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 5),
-    )..addStatusListener((status) {
-        if (status == AnimationStatus.completed) {
-          setState(() {
-            _currentTip = (_currentTip + 1) % _tips.length;
+    _tipController =
+        AnimationController(vsync: this, duration: const Duration(seconds: 5))
+          ..addStatusListener((status) {
+            if (status == AnimationStatus.completed) {
+              setState(() {
+                _currentTip = (_currentTip + 1) % _tips.length;
+              });
+              _tipController.forward(from: 0);
+            }
           });
-          _tipController.forward(from: 0);
-        }
-      });
     _tipController.forward();
   }
-  
+
   @override
   void dispose() {
     _tipController.dispose();
@@ -77,12 +76,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     }
     super.dispose();
   }
-  
+
   @override
   Widget build(BuildContext context) {
     final recordingState = ref.watch(recordingProvider);
     final theme = Theme.of(context);
-    
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
@@ -98,12 +97,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             children: [
               // Top section with branding
               _buildHeader(theme, recordingState),
-              
+
               // Main recording area
-              Expanded(
-                child: _buildRecordingArea(recordingState),
-              ),
-              
+              Expanded(child: _buildRecordingArea(recordingState)),
+
               // Bottom section with tips
               _buildBottomSection(theme, recordingState),
             ],
@@ -112,7 +109,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       ),
     );
   }
-  
+
   Widget _buildHeader(ThemeData theme, LiveRecordingState recordingState) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
@@ -141,95 +138,113 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       ),
     );
   }
-  
+
   Widget _buildRecordingArea(LiveRecordingState recordingState) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          // Duration display when recording
-          AnimatedOpacity(
-            opacity: recordingState.isRecording || recordingState.isPaused ? 1.0 : 0.0,
-            duration: const Duration(milliseconds: 200),
-            child: Column(
-              children: [
-                Text(
-                  recordingState.formattedDuration,
-                  style: AppTypography.displayMedium.copyWith(
-                    color: recordingState.isRecording
-                        ? AppColors.recordingActive
-                        : AppColors.warning,
-                    fontWeight: FontWeight.w300,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight - 32),
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  // Duration display when recording
+                  AnimatedOpacity(
+                    opacity:
+                        recordingState.isRecording || recordingState.isPaused
+                        ? 1.0
+                        : 0.0,
+                    duration: const Duration(milliseconds: 200),
+                    child: Column(
+                      children: [
+                        Text(
+                          recordingState.formattedDuration,
+                          style: AppTypography.displayMedium.copyWith(
+                            color: recordingState.isRecording
+                                ? AppColors.recordingActive
+                                : AppColors.warning,
+                            fontWeight: FontWeight.w300,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          recordingState.isRecording ? 'Recording' : 'Paused',
+                          style: AppTypography.labelLarge.copyWith(
+                            color: recordingState.isRecording
+                                ? AppColors.recordingActive
+                                : AppColors.warning,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  recordingState.isRecording ? 'Recording' : 'Paused',
-                  style: AppTypography.labelLarge.copyWith(
-                    color: recordingState.isRecording
-                        ? AppColors.recordingActive
-                        : AppColors.warning,
+
+                  const SizedBox(height: 40),
+
+                  // Waveform visualization
+                  if (recordingState.isRecording)
+                    SizedBox(
+                      width: 280,
+                      height: 60,
+                      child: WaveformAnimation(
+                        amplitudes: recordingState.recentAmplitudes,
+                        color: AppColors.recordingActive.withValues(alpha: 0.7),
+                        barCount: 30,
+                      ),
+                    )
+                  else
+                    const SizedBox(height: 60),
+
+                  const SizedBox(height: 40),
+
+                  // Main microphone button
+                  MicrophoneButton(
+                    state: _getButtonState(recordingState),
+                    amplitudes: recordingState.recentAmplitudes,
+                    onTap: () => _handleRecordingTap(recordingState),
+                    onLongPress: () =>
+                        _handleRecordingLongPress(recordingState),
                   ),
-                ),
-              ],
+
+                  const SizedBox(height: 40),
+
+                  // Secondary actions - only show when paused
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 300),
+                    transitionBuilder: (child, animation) {
+                      return FadeTransition(
+                        opacity: animation,
+                        child: SlideTransition(
+                          position:
+                              Tween<Offset>(
+                                begin: const Offset(0, 0.3),
+                                end: Offset.zero,
+                              ).animate(
+                                CurvedAnimation(
+                                  parent: animation,
+                                  curve: Curves.easeOut,
+                                ),
+                              ),
+                          child: child,
+                        ),
+                      );
+                    },
+                    child: recordingState.isPaused
+                        ? _buildPausedActions(recordingState)
+                        : const SizedBox(height: 80, key: ValueKey('empty')),
+                  ),
+                ],
+              ),
             ),
           ),
-          
-          const SizedBox(height: 40),
-          
-          // Waveform visualization
-          if (recordingState.isRecording)
-            SizedBox(
-              width: 280,
-              height: 60,
-              child: WaveformAnimation(
-                amplitudes: recordingState.recentAmplitudes,
-                color: AppColors.recordingActive.withValues(alpha: 0.7),
-                barCount: 30,
-              ),
-            )
-          else
-            const SizedBox(height: 60),
-          
-          const SizedBox(height: 40),
-          
-          // Main microphone button
-          MicrophoneButton(
-            state: _getButtonState(recordingState),
-            amplitudes: recordingState.recentAmplitudes,
-            onTap: () => _handleRecordingTap(recordingState),
-            onLongPress: () => _handleRecordingLongPress(recordingState),
-          ),
-          
-          const SizedBox(height: 40),
-          
-          // Secondary actions - only show when paused
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 300),
-            transitionBuilder: (child, animation) {
-              return FadeTransition(
-                opacity: animation,
-                child: SlideTransition(
-                  position: Tween<Offset>(
-                    begin: const Offset(0, 0.3),
-                    end: Offset.zero,
-                  ).animate(CurvedAnimation(
-                    parent: animation,
-                    curve: Curves.easeOut,
-                  )),
-                  child: child,
-                ),
-              );
-            },
-            child: recordingState.isPaused
-                ? _buildPausedActions(recordingState)
-                : const SizedBox(height: 80, key: ValueKey('empty')),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
-  
+
   Widget _buildPausedActions(LiveRecordingState recordingState) {
     return Row(
       key: const ValueKey('paused-actions'),
@@ -253,8 +268,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       ],
     );
   }
-  
-  Widget _buildBottomSection(ThemeData theme, LiveRecordingState recordingState) {
+
+  Widget _buildBottomSection(
+    ThemeData theme,
+    LiveRecordingState recordingState,
+  ) {
     return AnimatedOpacity(
       opacity: recordingState.isIdle ? 1.0 : 0.0,
       duration: const Duration(milliseconds: 300),
@@ -281,20 +299,27 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 onTap: recordingState.isIdle ? _handleFileUpload : null,
                 borderRadius: BorderRadius.circular(8),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
                         Icons.file_upload_outlined,
                         size: 18,
-                        color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                        color: theme.colorScheme.onSurfaceVariant.withValues(
+                          alpha: 0.7,
+                        ),
                       ),
                       const SizedBox(width: 6),
                       Text(
                         'Upload an audio file',
                         style: AppTypography.bodySmall.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                          color: theme.colorScheme.onSurfaceVariant.withValues(
+                            alpha: 0.7,
+                          ),
                         ),
                       ),
                     ],
@@ -307,7 +332,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       ),
     );
   }
-  
+
   RecordButtonState _getButtonState(LiveRecordingState recordingState) {
     return switch (recordingState.state) {
       RecordingState.idle => RecordButtonState.idle,
@@ -316,10 +341,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       RecordingState.processing => RecordButtonState.processing,
     };
   }
-  
+
   Future<void> _handleRecordingTap(LiveRecordingState recordingState) async {
     final recorder = ref.read(recordingProvider.notifier);
-    
+
     if (recordingState.isIdle) {
       // Check permission and start recording
       final hasPermission = await recorder.requestPermission();
@@ -340,50 +365,53 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       await recorder.resumeRecording();
     }
   }
-  
+
   void _handleRecordingLongPress(LiveRecordingState recordingState) {
     HapticFeedback.heavyImpact();
     // Could show additional options
   }
-  
+
   Future<void> _stopRecording() async {
     final recorder = ref.read(recordingProvider.notifier);
-    
+
     // Disable wakelock
     WakelockPlus.disable();
-    
+
     // Set to processing state immediately to show spinner
     final recordingNotifier = ref.read(recordingProvider.notifier);
     recordingNotifier.setProcessing();
-    
+
     final recording = await recorder.stopRecording();
     if (recording != null) {
       await _processRecording(recording);
     } else {
-      BetterStackLogger.warn('No recording returned, cannot proceed with transcription');
+      BetterStackLogger.warn(
+        'No recording returned, cannot proceed with transcription',
+      );
       // Reset to idle if no recording
       recordingNotifier.resetToIdle();
     }
   }
-  
+
   Future<void> _deleteRecording() async {
     final recorder = ref.read(recordingProvider.notifier);
     // Disable wakelock
     WakelockPlus.disable();
     // Stop the recording but keep the file
     final recording = await recorder.stopRecording();
-    
+
     if (!mounted || recording == null) return;
-    
+
     // Cancel any previous pending deletion
     _deleteTimer?.cancel();
     if (_pendingDeleteRecording != null) {
       await _performActualDeletion(_pendingDeleteRecording!);
     }
-    
+    if (!mounted) return;
+
     // Store the recording for potential undo
     _pendingDeleteRecording = recording;
-    
+
     // Show undo toast with circular countdown
     UndoToast.show(
       context,
@@ -394,7 +422,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         // Timer will handle actual deletion
       },
     );
-    
+
     // Start timer to delete file after 5 seconds
     _deleteTimer = Timer(const Duration(seconds: 5), () async {
       if (_pendingDeleteRecording != null) {
@@ -403,29 +431,29 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       }
     });
   }
-  
+
   void _undoDelete() {
     BetterStackLogger.debug('Undo delete triggered');
     // Cancel the deletion timer
     _deleteTimer?.cancel();
-    
+
     if (_pendingDeleteRecording == null) return;
-    
+
     // Add the recording to history
     final sessionNotifier = ref.read(sessionsListProvider.notifier);
     final currentSession = ref.read(currentSessionProvider.notifier);
-    
+
     // Create a session from the recording
     final session = currentSession.createSessionFromRecording(
       _pendingDeleteRecording!,
     );
-    
+
     // Add to history
     sessionNotifier.addSession(session);
-    
+
     // Clear pending deletion
     _pendingDeleteRecording = null;
-    
+
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -437,34 +465,36 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       );
     }
   }
-  
+
   Future<void> _performActualDeletion(AudioRecording recording) async {
     try {
       final file = File(recording.filePath);
       if (await file.exists()) {
         await file.delete();
-        BetterStackLogger.debug('Audio file deleted', data: {'filePath': recording.filePath});
+        BetterStackLogger.debug('Audio file deleted');
       }
-      
+
       // Also delete transcript file if it exists
-      final transcriptFile = File(recording.filePath.replaceAll('.m4a', '.txt'));
+      final transcriptFile = File(
+        recording.filePath.replaceAll('.m4a', '.txt'),
+      );
       if (await transcriptFile.exists()) {
         await transcriptFile.delete();
-        BetterStackLogger.debug('Transcript file deleted', data: {'filePath': transcriptFile.path});
+        BetterStackLogger.debug('Transcript file deleted');
       }
     } catch (e) {
-      BetterStackLogger.error('Error during file deletion', data: {
-        'error': e.toString(),
-      });
+      BetterStackLogger.error(
+        'Error during file deletion',
+        data: {'failureType': e.runtimeType.toString()},
+      );
     }
   }
 
   Future<void> _processRecording(AudioRecording recording) async {
-    
     // Set recording state to processing
     final recordingNotifier = ref.read(recordingProvider.notifier);
     recordingNotifier.setProcessing();
-    
+
     final sessionNotifier = ref.read(currentSessionProvider.notifier);
     final sessionsNotifier = ref.read(sessionsListProvider.notifier);
     final transcriptionService = ref.read(transcriptionServiceProvider);
@@ -480,7 +510,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     sessionNotifier.updateSession(session);
     sessionsNotifier.updateSession(session);
 
-    
     final result = await transcriptionService.transcribeFile(
       recording.filePath,
       languageCode: settings.languageCode,
@@ -488,12 +517,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       audioDuration: recording.duration,
     );
 
-    
     if (!mounted) return;
 
     if (result.isSuccess) {
       final transcription = result.valueOrNull!;
-      
+
       final transcriptPath = await _writeTranscriptFile(
         recording.filePath,
         transcription.text,
@@ -501,7 +529,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       );
 
       // Calculate cost using token pricing config
-      final deploymentName = settings.azureDeploymentName ?? 'gpt-4o-transcribe';
+      final deploymentName =
+          settings.azureDeploymentName ?? 'gpt-4o-transcribe';
       final estimatedCost = TokenPricingConfig.calculateCost(
         deploymentName: deploymentName,
         inputTokens: transcription.inputTokens,
@@ -516,40 +545,41 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         updatedAt: DateTime.now(),
         metadata: {
           ...?session.metadata,
-          if (transcriptPath != null) 'transcriptPath': transcriptPath,
+          'transcriptPath': ?transcriptPath,
           'inputTokens': transcription.inputTokens,
           'outputTokens': transcription.outputTokens,
         },
       );
       sessionNotifier.updateSession(updated);
       sessionsNotifier.updateSession(updated);
-      
+
       // Update statistics
-      ref.read(statisticsProvider.notifier).addSession(
-        duration: recording.duration,
-        words: transcription.wordCount,
-        blocks: 0,
-        inputTokens: transcription.inputTokens,
-        outputTokens: transcription.outputTokens,
-        cost: estimatedCost,
-        provider: settings.selectedProvider,
-      );
-      
+      ref
+          .read(statisticsProvider.notifier)
+          .addSession(
+            duration: recording.duration,
+            words: transcription.wordCount,
+            blocks: 0,
+            inputTokens: transcription.inputTokens,
+            outputTokens: transcription.outputTokens,
+            cost: estimatedCost,
+            provider: settings.selectedProvider,
+          );
+
       // Reset recording state to idle
       recordingNotifier.resetToIdle();
-      
+
       // Show transcription result to user
       if (mounted) {
         _showTranscriptionResult(transcription.text);
       }
     } else {
       final error = result.errorOrNull;
-      BetterStackLogger.error('Transcription failed', data: {
-        'sessionId': session.id,
-        'errorMessage': error?.message,
-        'errorCode': error?.code,
-      });
-      
+      BetterStackLogger.error(
+        'Transcription failed',
+        data: {'failureCode': error?.code},
+      );
+
       final updated = session.copyWith(
         status: SessionStatus.failed,
         errorMessage: error?.message,
@@ -557,7 +587,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       );
       sessionNotifier.updateSession(updated);
       sessionsNotifier.updateSession(updated);
-      
+
       // Reset recording state to idle
       recordingNotifier.resetToIdle();
 
@@ -594,7 +624,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
       final fileName = audioPath.split(Platform.pathSeparator).last;
       final dotIndex = fileName.lastIndexOf('.');
-      final nameWithoutExt = dotIndex == -1 ? fileName : fileName.substring(0, dotIndex);
+      final nameWithoutExt = dotIndex == -1
+          ? fileName
+          : fileName.substring(0, dotIndex);
 
       final transcriptsDir = Directory('$basePath/transcripts');
       if (!await transcriptsDir.exists()) {
@@ -603,10 +635,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
       final transcriptPath = '${transcriptsDir.path}/$nameWithoutExt.txt';
       await File(transcriptPath).writeAsString(text);
-      BetterStackLogger.debug('Transcript file written successfully', data: {'path': transcriptPath});
+      BetterStackLogger.debug('Transcript file written successfully');
       return transcriptPath;
     } catch (e) {
-      BetterStackLogger.error('Error writing transcript file: $e');
+      BetterStackLogger.error(
+        'Error writing transcript file',
+        data: {'failureType': e.runtimeType.toString()},
+      );
       return null;
     }
   }
@@ -625,25 +660,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
     if (directory == null) return null;
 
-    if (Platform.isAndroid) {
-      final pathSegments = directory.path.split('/');
-      final storageIndex = pathSegments.indexWhere((s) => s == 'storage');
-      if (storageIndex != -1 && pathSegments.length > storageIndex + 2) {
-        final baseDir = pathSegments.sublist(0, storageIndex + 3).join('/');
-        return '$baseDir/Recordings/Hiragana';
-      }
-    }
-
-    return '${directory.path}/Recordings/Hiragana';
+    return '${directory.path}/Hiragana';
   }
-  
+
   // ── File upload ──────────────────────────────────────────────────────
 
   Future<void> _handleFileUpload() async {
     try {
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.audio,
-      );
+      final result = await FilePicker.platform.pickFiles(type: FileType.audio);
 
       if (result == null || result.files.isEmpty) return; // user cancelled
       final picked = result.files.single;
@@ -665,12 +689,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       try {
         final dur = await player.setFilePath(sourceFile.path);
         if (dur == null || dur.inMilliseconds <= 0) {
-          _showErrorSnackBar('The file does not appear to be a valid audio file.');
+          _showErrorSnackBar(
+            'The file does not appear to be a valid audio file.',
+          );
           return;
         }
         audioDuration = dur;
       } catch (_) {
-        _showErrorSnackBar('Unable to read the audio file. The format may not be supported.');
+        _showErrorSnackBar(
+          'Unable to read the audio file. The format may not be supported.',
+        );
         return;
       } finally {
         await player.dispose();
@@ -718,7 +746,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
       await _processRecording(recording);
     } catch (e) {
-      BetterStackLogger.error('File upload failed', data: {'error': e.toString()});
+      BetterStackLogger.error(
+        'File upload failed',
+        data: {'failureType': e.runtimeType.toString()},
+      );
       ref.read(recordingProvider.notifier).resetToIdle();
       if (mounted) {
         _showErrorDialog(
@@ -746,9 +777,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       context: context,
       builder: (context) => AlertDialog(
         title: Text(title),
-        content: SingleChildScrollView(
-          child: Text(message),
-        ),
+        content: SingleChildScrollView(child: Text(message)),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
@@ -780,14 +809,14 @@ class _ActionButton extends StatelessWidget {
   final String label;
   final Color color;
   final VoidCallback? onTap;
-  
+
   const _ActionButton({
     required this.icon,
     required this.label,
     required this.color,
     this.onTap,
   });
-  
+
   @override
   Widget build(BuildContext context) {
     return ScaleTapAnimation(
@@ -807,12 +836,7 @@ class _ActionButton extends StatelessWidget {
             child: Icon(icon, color: color),
           ),
           const SizedBox(height: 8),
-          Text(
-            label,
-            style: AppTypography.labelSmall.copyWith(
-              color: color,
-            ),
-          ),
+          Text(label, style: AppTypography.labelSmall.copyWith(color: color)),
         ],
       ),
     );
@@ -820,7 +844,7 @@ class _ActionButton extends StatelessWidget {
 }
 
 /// Beautiful bottom sheet to display transcription result
-/// 
+///
 /// Uses a single copy button with inline feedback (check icon + "Copied!")
 /// matching the style used in the history detail dialog.
 class _TranscriptionResultSheet extends StatefulWidget {
@@ -833,7 +857,8 @@ class _TranscriptionResultSheet extends StatefulWidget {
   });
 
   @override
-  State<_TranscriptionResultSheet> createState() => _TranscriptionResultSheetState();
+  State<_TranscriptionResultSheet> createState() =>
+      _TranscriptionResultSheetState();
 }
 
 class _TranscriptionResultSheetState extends State<_TranscriptionResultSheet>
@@ -864,7 +889,7 @@ class _TranscriptionResultSheetState extends State<_TranscriptionResultSheet>
     Clipboard.setData(ClipboardData(text: widget.transcription));
     setState(() => _copied = true);
     HapticFeedback.mediumImpact();
-    
+
     // Auto-dismiss after brief visual feedback
     Future.delayed(const Duration(milliseconds: 600), () {
       if (mounted) {
@@ -876,8 +901,10 @@ class _TranscriptionResultSheetState extends State<_TranscriptionResultSheet>
   Future<void> _sendToTelegram() async {
     final chatId = widget.telegramChatId;
     if (chatId == null || chatId.trim().isEmpty) {
-      setState(() => _telegramError =
-          'Configura il tuo Telegram Chat ID nelle Impostazioni');
+      setState(
+        () => _telegramError =
+            'Configura il tuo Telegram Chat ID nelle Impostazioni',
+      );
       return;
     }
 
@@ -936,7 +963,9 @@ class _TranscriptionResultSheetState extends State<_TranscriptionResultSheet>
               padding: EdgeInsets.only(bottom: 24),
               decoration: BoxDecoration(
                 color: theme.colorScheme.surface,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(28),
+                ),
                 boxShadow: [
                   BoxShadow(
                     color: Colors.black.withValues(alpha: 0.3),
@@ -953,7 +982,9 @@ class _TranscriptionResultSheetState extends State<_TranscriptionResultSheet>
                     width: 40,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
+                      color: theme.colorScheme.onSurfaceVariant.withValues(
+                        alpha: 0.3,
+                      ),
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -1031,7 +1062,9 @@ class _TranscriptionResultSheetState extends State<_TranscriptionResultSheet>
                           color: theme.colorScheme.surfaceContainerHighest,
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
-                            color: theme.colorScheme.outline.withValues(alpha: 0.2),
+                            color: theme.colorScheme.outline.withValues(
+                              alpha: 0.2,
+                            ),
                           ),
                         ),
                         child: SingleChildScrollView(
@@ -1052,13 +1085,20 @@ class _TranscriptionResultSheetState extends State<_TranscriptionResultSheet>
                   Padding(
                     padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
                     child: SlideTransition(
-                      position: Tween<Offset>(
-                        begin: const Offset(0, 0.5),
-                        end: Offset.zero,
-                      ).animate(CurvedAnimation(
-                        parent: _animationController,
-                        curve: const Interval(0.4, 0.8, curve: Curves.easeOut),
-                      )),
+                      position:
+                          Tween<Offset>(
+                            begin: const Offset(0, 0.5),
+                            end: Offset.zero,
+                          ).animate(
+                            CurvedAnimation(
+                              parent: _animationController,
+                              curve: const Interval(
+                                0.4,
+                                0.8,
+                                curve: Curves.easeOut,
+                              ),
+                            ),
+                          ),
                       child: Row(
                         children: [
                           // Copy button
@@ -1080,8 +1120,9 @@ class _TranscriptionResultSheetState extends State<_TranscriptionResultSheet>
                                 ),
                               ),
                               style: OutlinedButton.styleFrom(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 16),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 16,
+                                ),
                                 foregroundColor: _copied
                                     ? AppColors.success
                                     : AppColors.primaryLight,
@@ -1097,8 +1138,9 @@ class _TranscriptionResultSheetState extends State<_TranscriptionResultSheet>
                           // Send to Telegram button
                           Expanded(
                             child: FilledButton.icon(
-                              onPressed:
-                                  _sendingTelegram ? null : _sendToTelegram,
+                              onPressed: _sendingTelegram
+                                  ? null
+                                  : _sendToTelegram,
                               icon: AnimatedSwitcher(
                                 duration: const Duration(milliseconds: 200),
                                 child: _sendingTelegram
@@ -1123,18 +1165,21 @@ class _TranscriptionResultSheetState extends State<_TranscriptionResultSheet>
                                   _sendingTelegram
                                       ? 'Invio...'
                                       : _telegramSent
-                                          ? 'Inviato!'
-                                          : 'Telegram',
-                                  key: ValueKey(_sendingTelegram
-                                      ? 'sending'
-                                      : _telegramSent
-                                          ? 'sent'
-                                          : 'idle'),
+                                      ? 'Inviato!'
+                                      : 'Telegram',
+                                  key: ValueKey(
+                                    _sendingTelegram
+                                        ? 'sending'
+                                        : _telegramSent
+                                        ? 'sent'
+                                        : 'idle',
+                                  ),
                                 ),
                               ),
                               style: FilledButton.styleFrom(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 16),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 16,
+                                ),
                                 backgroundColor: _telegramSent
                                     ? AppColors.success
                                     : AppColors.primaryLight,
@@ -1152,14 +1197,18 @@ class _TranscriptionResultSheetState extends State<_TranscriptionResultSheet>
                       padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
                       child: Row(
                         children: [
-                          Icon(Icons.error_outline,
-                              size: 16, color: AppColors.error),
+                          Icon(
+                            Icons.error_outline,
+                            size: 16,
+                            color: AppColors.error,
+                          ),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
                               _telegramError!,
-                              style: AppTypography.bodySmall
-                                  .copyWith(color: AppColors.error),
+                              style: AppTypography.bodySmall.copyWith(
+                                color: AppColors.error,
+                              ),
                             ),
                           ),
                         ],
@@ -1174,5 +1223,3 @@ class _TranscriptionResultSheetState extends State<_TranscriptionResultSheet>
     );
   }
 }
-
-

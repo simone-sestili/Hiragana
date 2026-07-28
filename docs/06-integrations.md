@@ -1,282 +1,147 @@
-# Hiragana — Integrations
+# Hiragana — External Integrations
 
-> Purpose: document every external service the app calls — endpoints, authentication, request/response shapes, and failure behavior.
-> Source files: [`lib/data/services/`](../lib/data/services/), [`lib/data/llm/`](../lib/data/llm/), [`lib/core/logging/betterstack_logger.dart`](../lib/core/logging/betterstack_logger.dart), [`lib/data/services/telegram_service.dart`](../lib/data/services/telegram_service.dart)
+> Purpose: document every network boundary, how it is configured, and which
+> data leaves the device.
 
----
+## 1. Integration map
 
-## 1. Azure OpenAI — Whisper transcription
+| Integration | Purpose | Credential source | Enabled by default |
+|---|---|---|---|
+| Azure OpenAI transcription | Audio to text | User settings | No |
+| Azure OpenAI chat | Block rewriting | User settings | No |
+| Google Gemini | Block rewriting | User settings | No |
+| Telegram Bot API | Optional transcript export | Build-time developer config + user chat ID | No |
+| Better Stack | Optional remote diagnostics | Build-time developer config | No |
 
-**File:** [`lib/data/services/azure_transcription_service.dart`](../lib/data/services/azure_transcription_service.dart)  
-**HTTP client:** `dio`  
-**Provider:** `transcriptionServiceProvider` (watches `settingsProvider` — recreated on credential change)
+Hiragana has no application backend. Requests go directly from the Android
+device to the configured provider.
 
-### Purpose
+## 2. Azure OpenAI transcription
 
-Converts a recorded `.m4a` audio file into raw text using OpenAI's Whisper model deployed on Azure.
+**Implementation:** [`azure_transcription_service.dart`](../lib/data/services/azure_transcription_service.dart)
 
-### Endpoint
-
-```
-POST {azureEndpoint}/openai/deployments/{azureDeploymentName}/audio/transcriptions
-     ?api-version={azureApiVersion}
-```
-
-All three URL segments (`azureEndpoint`, `azureDeploymentName`, `azureApiVersion`) come from `AppSettings`.
-
-### Request
-
-```
-Content-Type: multipart/form-data
-
-Fields:
-  file       : <audio binary, filename = original filename>
-  model      : "whisper-1"
-  language   : "it"   (or value from AppSettings.languageCode)
-  response_format : "text"
+```text
+POST {azureEndpoint}/openai/deployments/{deployment}/audio/transcriptions
+     ?api-version={apiVersion}
 ```
 
-### Authentication
+The audio file is sent as `multipart/form-data` with an `api-key` header.
+Recordings above the configured duration threshold are split by the Android
+native method channel and transcribed sequentially. Text and token usage are
+aggregated before a `TranscriptionResult` is returned.
 
-```
-api-key: {AppSettings.azureApiKey}
-```
+Data sent:
 
-### Response
+- audio selected or recorded by the user;
+- optional language code;
+- Azure deployment name as part of the URL.
 
-Plain text string — the raw transcription. Stored in `TranscriptionSession.rawTranscription`.
+The API key, endpoint, deployment, and API version are entered in Settings and
+stored locally. They are never sent to Better Stack.
 
-### Error handling
+## 3. LLM rewriting
 
-| Condition | Result |
-|---|---|
-| Empty API key, endpoint, or deployment | `Failure(TranscriptionError.notConfigured)` — no HTTP call made |
-| HTTP 4xx/5xx | `Failure(TranscriptionError.requestFailed)` with status code and body in message |
-| Network error | `Failure(TranscriptionError.networkError)` |
-| Empty response | `Success("")` — treated as no speech detected |
+### Azure OpenAI
 
-### Audio chunking
+**Implementation:** [`azure_openai_service.dart`](../lib/data/llm/azure_openai_service.dart)
 
-Azure Whisper has a file size limit (25 MB). For long recordings that exceed this:
-1. `AudioChunker` (see [`lib/data/audio/audio_chunker.dart`](../lib/data/audio/audio_chunker.dart)) splits the file into overlapping segments.
-2. Each chunk is transcribed separately.
-3. Results are concatenated (with overlap handling to avoid duplicated sentences at chunk boundaries).
-
----
-
-## 2. Azure OpenAI — GPT-4 / GPT-4o text processing
-
-**File:** [`lib/data/llm/azure_openai_service.dart`](../lib/data/llm/azure_openai_service.dart)  
-**HTTP client:** `dio`  
-**Routed through:** `LLMManagerImpl` when `LLMProvider.azureOpenAI` is the selected provider
-
-### Purpose
-
-Sends a constructed prompt (block text + rewrite instruction) to Azure OpenAI's chat completions endpoint and returns the rewritten text.
-
-### Endpoint
-
-```
-POST {azureEndpoint}/openai/deployments/{azureDeploymentName}/chat/completions
-     ?api-version={azureApiVersion}
+```text
+POST {azureEndpoint}/openai/deployments/{deployment}/chat/completions
 ```
 
-### Request (JSON body)
+The request contains the selected block text plus the instruction generated for
+the chosen rewrite mode. Authentication uses the `api-key` header.
 
-```json
-{
-  "messages": [
-    { "role": "system", "content": "<system prompt for the selected RewriteMode>" },
-    { "role": "user",   "content": "<block text to rewrite>" }
-  ],
-  "max_tokens": <configured per mode>,
-  "temperature": 0.3
-}
-```
+### Google Gemini
 
-Prompt construction is in [`lib/data/llm/prompt_templates.dart`](../lib/data/llm/prompt_templates.dart).
+**Implementation:** [`google_gemini_service.dart`](../lib/data/llm/google_gemini_service.dart)
 
-### Authentication
-
-```
-api-key: {AppSettings.azureApiKey}
-```
-
-### Response fields used
-
-| JSON path | Used for |
-|---|---|
-| `choices[0].message.content` | Rewritten text → new `BlockVersion.text` |
-| `usage.prompt_tokens` | `BlockVersion.inputTokens` |
-| `usage.completion_tokens` | `BlockVersion.outputTokens` |
-
-### Supported models
-
-The deployment name is user-configured. The app does not enforce which model is deployed — the user must configure the correct deployment for their Azure resource. Model metadata is stored on `BlockVersion.model` as the deployment name.
-
----
-
-## 3. Google Gemini — text processing
-
-**File:** [`lib/data/llm/google_gemini_service.dart`](../lib/data/llm/google_gemini_service.dart)  
-**HTTP client:** `dio`  
-**Routed through:** `LLMManagerImpl` when `LLMProvider.googleGemini` is the selected provider
-
-### Purpose
-
-Alternative LLM backend for block rewriting. Functionally equivalent to the Azure OpenAI service from the app's perspective — same `LLMService` interface, same prompt modes.
-
-### Endpoint
-
-```
+```text
 POST https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent
-     ?key={AppSettings.geminiApiKey}
+     ?key={geminiApiKey}
 ```
 
-### Request (JSON body)
+Gemini receives the same category of data: selected block text plus a rewrite
+instruction. The API key is passed according to the Google API URL contract.
 
-```json
-{
-  "contents": [
-    {
-      "parts": [{ "text": "<system prompt + block text combined>" }]
-    }
-  ],
-  "generationConfig": {
-    "temperature": 0.3,
-    "maxOutputTokens": <per mode>
-  }
-}
-```
+Both implementations return typed `Result` values. Authentication, rate-limit,
+timeout, and general processing failures are converted to `LLMError`; response
+bodies and exception messages are not forwarded to remote diagnostics.
 
-### Response fields used
+## 4. Telegram export
 
-| JSON path | Used for |
-|---|---|
-| `candidates[0].content.parts[0].text` | Rewritten text |
-| `usageMetadata.promptTokenCount` | `BlockVersion.inputTokens` |
-| `usageMetadata.candidatesTokenCount` | `BlockVersion.outputTokens` |
+**Implementation:** [`telegram_service.dart`](../lib/data/services/telegram_service.dart)
 
-### Models
-
-Default model: `gemini-1.5-flash` (fastest, lowest cost). The model can be switched in `LLMManagerImpl.configureProvider()`. Model values are defined in the `LLMModel` enum in [`lib/domain/entities/llm_entities.dart`](../lib/domain/entities/llm_entities.dart).
-
-### Authentication
-
-API key passed as a query parameter: `?key={geminiApiKey}`. The key is entered by the user in Settings.
-
----
-
-## 4. Telegram Bot API
-
-**File:** [`lib/data/services/telegram_service.dart`](../lib/data/services/telegram_service.dart)  
-**HTTP client:** `http` (dart:http)  
-**Trigger:** Called after successful session completion if `AppSettings.telegramChatId` is set
-
-### Purpose
-
-Sends the processed session transcription to the user's personal Telegram chat via a bot.
-
-### Endpoint
-
-```
+```text
 POST https://api.telegram.org/bot{botToken}/sendMessage
 ```
 
-### Authentication
+The feature is active only when:
 
-The bot token is embedded in the URL path. It is loaded from `TelegramConfig.botToken` (defined in `lib/core/constants/telegram_config.dart`, gitignored in production).
+1. `TELEGRAM_BOT_TOKEN` is supplied with `--dart-define-from-file`; and
+2. the user enters a Telegram chat ID in Settings.
 
-### Request (JSON body)
+The app sends a short session header followed by the transcript. Messages are
+split at whitespace boundaries to remain below Telegram's 4,096-character
+limit. The splitter is pure and unit tested.
 
-```json
-{
-  "chat_id": "{AppSettings.telegramChatId}",
-  "text": "<message content>",
-  "parse_mode": "HTML"
-}
-```
+The bot token is embedded in developer builds and can be extracted from an APK.
+Use a restricted bot intended for this integration and rotate it when needed.
+Chat IDs, message previews, transcript content, bot-token prefixes, response
+bodies, and Telegram error descriptions are excluded from remote diagnostics.
 
-Multiple calls are made per session:
-1. **Divider message:** session title, date, duration
-2. **Content messages:** transcription text split into 4,096-character chunks at paragraph boundaries
+## 5. Better Stack developer diagnostics
 
-### Error behavior
+**Implementation:** [`betterstack_logger.dart`](../lib/core/logging/betterstack_logger.dart)
 
-- All HTTP errors and exceptions are caught; the method returns `false`.
-- A failed Telegram notification does not affect the session or any other app state.
-- No retry logic.
+Remote diagnostics solve a narrow development problem: understanding failures
+on a physical device after it leaves an emulator or attached debugger.
 
-### Configuration requirements
-
-- `TelegramConfig.botToken`: must be set in `telegram_config.dart` at compile time. Use `.example` as template.
-- `AppSettings.telegramChatId`: must be set by the user in Settings → Notifications. If empty, `TelegramService` returns `true` immediately without making any request.
-
----
-
-## 5. Better Stack — remote logging
-
-**File:** [`lib/core/logging/betterstack_logger.dart`](../lib/core/logging/betterstack_logger.dart)  
-**HTTP client:** `http` (dart:http)  
-**Active:** Always — no feature flag or toggle
-
-### Purpose
-
-Ships log events to Better Stack for production monitoring, error tracking, and debugging without physical device access.
-
-### Endpoint
-
-```
-POST https://s1727065.eu-fsn-3.betterstackdata.com
-```
-
-### Authentication
-
-```
-Authorization: Bearer P3csLxy3HhD37ccH92b3W3gn
-```
-
-> **Security note:** Both the endpoint and the source token are hardcoded in the source file. This is acceptable for log ingestion (the risk is unauthorized log injection, not data exfiltration), but the token should be treated as a secret and rotated if exposed publicly.
-
-### Request (JSON body)
+They are enabled only when all three conditions are present:
 
 ```json
 {
-  "dt": "2024-01-15T10:30:00.000Z",
-  "message": "Transcription started",
-  "level": "info",
-  "platform": "flutter",
-  "data": { "sessionId": "...", "audioPath": "..." }
+  "REMOTE_LOGGING_ENABLED": true,
+  "BETTERSTACK_INGESTION_HOST": "https://your-source.example",
+  "BETTERSTACK_SOURCE_TOKEN": "replace-with-a-restricted-token"
 }
 ```
 
-`level` values: `"debug"`, `"info"`, `"warning"`, `"error"`
+Keep these values in `config/runtime.local.json`, which is ignored by Git, and
+run:
 
-### Usage in codebase
-
-`BetterStackLogger` exposes static methods:
-
-```dart
-BetterStackLogger.debug('message', data: {'key': 'value'});
-BetterStackLogger.info('message');
-BetterStackLogger.warning('message', data: {...});
-BetterStackLogger.error('message', data: {...});
+```bash
+flutter run --dart-define-from-file=config/runtime.local.json
 ```
 
-Called from: data layer services (transcription, LLM, storage), providers (on significant state changes), and the app startup sequence in `main()`.
+Useful diagnostics retained:
 
-### Failure behavior
+- stable lifecycle and operation events;
+- durations, item/chunk counts, and text lengths;
+- provider/model names and completion reasons;
+- HTTP status codes and typed failure categories;
+- aggregate token usage.
 
-All exceptions inside `BetterStackLogger` are caught in a `try/catch` and discarded silently. Log shipping failures never propagate to the rest of the app.
+Data intentionally excluded:
 
----
+- recordings, transcripts, prompts, generated content, and previews;
+- API keys, authorization headers, and token fragments;
+- chat, session, and block identifiers;
+- file names, paths, endpoints, and URLs;
+- request/response bodies and raw exception messages.
 
-## 6. Integration dependencies summary
+`TelemetrySanitizer` applies a second defensive redaction pass to metadata keys.
+Transport failures are swallowed so diagnostics can never break the app.
 
-| Integration | Credential location | Configured by | Failure behavior |
-|---|---|---|---|
-| Azure Whisper | `AppSettings.azureApiKey`, `azureEndpoint`, `azureDeploymentName`, `azureApiVersion` | User in Settings | `Failure(TranscriptionError)` returned; session status → `failed` |
-| Azure OpenAI GPT | Same as Whisper | User in Settings | `Failure(LLMError)` returned; block status → `failed` |
-| Google Gemini | `AppSettings.geminiApiKey` | User in Settings | `Failure(LLMError)` returned; block status → `failed` |
-| Telegram Bot | `TelegramConfig.botToken` (compile-time) + `AppSettings.telegramChatId` (runtime) | Developer (bot token) + User (chat ID) | Silent `false` return; no user-visible error |
-| Better Stack | Hardcoded endpoint and source token | Developer (compile-time) | Silent; all exceptions swallowed |
+Build-time credentials are not secure in a distributed binary. This mode is for
+private developer builds with restricted, rotatable ingestion credentials, not
+general production analytics.
+
+## 6. Failure behaviour
+
+| Integration | User-visible result | App stability |
+|---|---|---|
+| Azure transcription | Typed transcription failure | Session can move to `failed` |
+| Azure/Gemini rewrite | Typed block-processing failure | Original block remains available |
+| Telegram | Send returns `false` | Main transcription flow remains successful |
+| Better Stack | No user-visible result | All transport failures are ignored |

@@ -7,12 +7,7 @@ import 'settings_provider.dart';
 import 'session_providers.dart';
 
 /// Block processing state
-enum BlockProcessingStatus {
-  idle,
-  processing,
-  success,
-  error,
-}
+enum BlockProcessingStatus { idle, processing, success, error }
 
 /// State for a block being processed
 class BlockProcessingState {
@@ -20,14 +15,14 @@ class BlockProcessingState {
   final BlockProcessingStatus status;
   final String? errorMessage;
   final double progress;
-  
+
   const BlockProcessingState({
     this.blockId,
     this.status = BlockProcessingStatus.idle,
     this.errorMessage,
     this.progress = 0,
   });
-  
+
   BlockProcessingState copyWith({
     String? blockId,
     BlockProcessingStatus? status,
@@ -47,7 +42,7 @@ class BlockProcessingState {
 class BlockProcessingNotifier extends Notifier<BlockProcessingState> {
   @override
   BlockProcessingState build() => const BlockProcessingState();
-  
+
   /// Process a block with the selected rewrite mode
   Future<SemanticBlock?> processBlock(
     SemanticBlock block,
@@ -58,14 +53,14 @@ class BlockProcessingNotifier extends Notifier<BlockProcessingState> {
       status: BlockProcessingStatus.processing,
       progress: 0,
     );
-    
+
     try {
       final llmManager = ref.read(llmManagerProvider);
       final settings = ref.read(settingsProvider);
-      
+
       // Get strength from settings (already a SimplificationStrength)
       final strength = settings.simplificationStrength;
-      
+
       // Create request
       final request = LLMRequest(
         text: block.currentText,
@@ -74,14 +69,14 @@ class BlockProcessingNotifier extends Notifier<BlockProcessingState> {
         provider: llmManager.currentProvider,
         model: llmManager.currentService.availableModels.first,
       );
-      
+
       state = state.copyWith(progress: 0.3);
-      
+
       // Process with LLM
       final result = await llmManager.processText(request);
-      
+
       state = state.copyWith(progress: 0.8);
-      
+
       return result.fold(
         onSuccess: (response) {
           // Create new version
@@ -97,20 +92,20 @@ class BlockProcessingNotifier extends Notifier<BlockProcessingState> {
             outputTokens: response.outputTokens,
             processingTimeMs: response.processingTime.inMilliseconds,
           );
-          
+
           // Add version to block
-          final updatedBlock = block.addVersion(newVersion).copyWith(
-            status: BlockStatus.processed,
-          );
-          
+          final updatedBlock = block
+              .addVersion(newVersion)
+              .copyWith(status: BlockStatus.processed);
+
           state = const BlockProcessingState(
             status: BlockProcessingStatus.success,
             progress: 1.0,
           );
-          
+
           // Update the current session
           ref.read(currentSessionProvider.notifier).updateBlock(updatedBlock);
-          
+
           return updatedBlock;
         },
         onFailure: (error) {
@@ -131,7 +126,7 @@ class BlockProcessingNotifier extends Notifier<BlockProcessingState> {
       return null;
     }
   }
-  
+
   BlockVersionType _getVersionType(RewriteMode mode) {
     return switch (mode) {
       RewriteMode.simplify => BlockVersionType.simplified,
@@ -144,31 +139,37 @@ class BlockProcessingNotifier extends Notifier<BlockProcessingState> {
       RewriteMode.notes => BlockVersionType.notes,
     };
   }
-  
+
   void reset() {
     state = const BlockProcessingState();
   }
 }
 
 /// Block processing provider
-final blockProcessingProvider = NotifierProvider<BlockProcessingNotifier, BlockProcessingState>(BlockProcessingNotifier.new);
+final blockProcessingProvider =
+    NotifierProvider<BlockProcessingNotifier, BlockProcessingState>(
+      BlockProcessingNotifier.new,
+    );
 
 /// Notifier for selected block
 class SelectedBlockNotifier extends Notifier<SemanticBlock?> {
   @override
   SemanticBlock? build() => null;
-  
+
   void selectBlock(SemanticBlock? block) {
     state = block;
   }
-  
+
   void clear() {
     state = null;
   }
 }
 
 /// Currently selected block for editing
-final selectedBlockProvider = NotifierProvider<SelectedBlockNotifier, SemanticBlock?>(SelectedBlockNotifier.new);
+final selectedBlockProvider =
+    NotifierProvider<SelectedBlockNotifier, SemanticBlock?>(
+      SelectedBlockNotifier.new,
+    );
 
 /// Notifier for raw text visibility
 class ShowRawTextNotifier extends Notifier<bool> {
@@ -176,15 +177,17 @@ class ShowRawTextNotifier extends Notifier<bool> {
   bool build() {
     return ref.watch(settingsProvider).showRawTextByDefault;
   }
-  
+
   void toggle() {
     state = !state;
   }
-  
+
   void set(bool value) {
     state = value;
   }
 }
 
 /// Show raw text toggle for block editor
-final showRawTextProvider = NotifierProvider<ShowRawTextNotifier, bool>(ShowRawTextNotifier.new);
+final showRawTextProvider = NotifierProvider<ShowRawTextNotifier, bool>(
+  ShowRawTextNotifier.new,
+);

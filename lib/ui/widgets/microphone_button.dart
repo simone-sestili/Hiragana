@@ -5,7 +5,7 @@ import '../../core/constants/app_colors.dart';
 import '../animations/animations.dart';
 
 /// The main microphone button for recording.
-/// 
+///
 /// Features:
 /// - Idle: Breathing animation with subtle pulse
 /// - Recording: Pulsing red rings
@@ -16,7 +16,7 @@ class MicrophoneButton extends StatelessWidget {
   final VoidCallback? onLongPress;
   final double size;
   final List<double> amplitudes;
-  
+
   const MicrophoneButton({
     super.key,
     required this.state,
@@ -25,18 +25,20 @@ class MicrophoneButton extends StatelessWidget {
     this.size = 150,
     this.amplitudes = const [],
   });
-  
+
   @override
   Widget build(BuildContext context) {
     final isInteractive = state != RecordButtonState.processing;
-    
+
     return ScaleTapAnimation(
-      onTap: isInteractive ? () {
-        if (onTap != null) {
-          HapticFeedback.mediumImpact();
-          onTap!();
-        }
-      } : null,
+      onTap: isInteractive
+          ? () {
+              if (onTap != null) {
+                HapticFeedback.mediumImpact();
+                onTap!();
+              }
+            }
+          : null,
       scaleDown: 0.9,
       child: SizedBox(
         width: size * 1.5,
@@ -51,7 +53,7 @@ class MicrophoneButton extends StatelessWidget {
                 color: AppColors.recordingActive,
                 isActive: true,
               ),
-            
+
             // Main button with breathing animation
             BreathingAnimation(
               isActive: state == RecordButtonState.idle,
@@ -74,7 +76,7 @@ class MicrophoneButton extends StatelessWidget {
                 child: _buildIcon(),
               ),
             ),
-            
+
             // Waveform ring when recording
             if (state == RecordButtonState.recording && amplitudes.isNotEmpty)
               SizedBox(
@@ -92,7 +94,7 @@ class MicrophoneButton extends StatelessWidget {
       ),
     );
   }
-  
+
   LinearGradient _getGradient() {
     return switch (state) {
       RecordButtonState.idle => const LinearGradient(
@@ -117,16 +119,20 @@ class MicrophoneButton extends StatelessWidget {
       ),
     };
   }
-  
+
   Color _getShadowColor() {
     return switch (state) {
       RecordButtonState.idle => AppColors.primaryLight.withValues(alpha: 0.4),
-      RecordButtonState.recording => AppColors.recordingActive.withValues(alpha: 0.5),
+      RecordButtonState.recording => AppColors.recordingActive.withValues(
+        alpha: 0.5,
+      ),
       RecordButtonState.paused => AppColors.warning.withValues(alpha: 0.4),
-      RecordButtonState.processing => AppColors.transcribing.withValues(alpha: 0.4),
+      RecordButtonState.processing => AppColors.transcribing.withValues(
+        alpha: 0.4,
+      ),
     };
   }
-  
+
   Widget _buildIcon() {
     if (state == RecordButtonState.processing) {
       return Center(
@@ -140,45 +146,34 @@ class MicrophoneButton extends StatelessWidget {
         ),
       );
     }
-    
+
     final iconData = switch (state) {
       RecordButtonState.idle => Icons.mic_rounded,
       RecordButtonState.recording => Icons.pause_rounded,
       RecordButtonState.paused => Icons.play_arrow_rounded,
-      RecordButtonState.processing => Icons.mic_rounded, // Fallback, won't be used
+      RecordButtonState.processing =>
+        Icons.mic_rounded, // Fallback, won't be used
     };
-    
+
     return Center(
-      child: Icon(
-        iconData,
-        size: size * 0.4,
-        color: AppColors.white,
-      ),
+      child: Icon(iconData, size: size * 0.4, color: AppColors.white),
     );
   }
 }
 
 /// States for the record button
-enum RecordButtonState {
-  idle,
-  recording,
-  paused,
-  processing,
-}
+enum RecordButtonState { idle, recording, paused, processing }
 
 class _CircularWaveformPainter extends CustomPainter {
   final List<double> amplitudes;
   final Color color;
-  
-  _CircularWaveformPainter({
-    required this.amplitudes,
-    required this.color,
-  });
-  
+
+  _CircularWaveformPainter({required this.amplitudes, required this.color});
+
   @override
   void paint(Canvas canvas, Size size) {
     if (amplitudes.isEmpty) return;
-    
+
     final center = Offset(size.width / 2, size.height / 2);
     final baseRadius = size.width / 2 - 10;
     final paint = Paint()
@@ -186,36 +181,36 @@ class _CircularWaveformPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2
       ..strokeCap = StrokeCap.round;
-    
+
     // Smooth the amplitudes with multiple passes of weighted moving average
     final smoothed = _smoothAmplitudes(amplitudes, passes: 3);
-    
+
     final segmentAngle = (2 * math.pi) / smoothed.length;
-    
+
     // Calculate all points on the circle
     final points = <Offset>[];
     for (var i = 0; i < smoothed.length; i++) {
       final angle = i * segmentAngle - math.pi / 2;
       final amplitude = smoothed[i];
       final radius = baseRadius + (amplitude * 15);
-      
+
       final x = center.dx + radius * math.cos(angle);
       final y = center.dy + radius * math.sin(angle);
       points.add(Offset(x, y));
     }
-    
+
     if (points.length < 2) return;
-    
+
     // Draw smooth closed path using Catmull-Rom → cubic Bézier conversion
     final path = Path();
     path.moveTo(points[0].dx, points[0].dy);
-    
+
     for (var i = 0; i < points.length; i++) {
       final p0 = points[(i - 1 + points.length) % points.length];
       final p1 = points[i];
       final p2 = points[(i + 1) % points.length];
       final p3 = points[(i + 2) % points.length];
-      
+
       // Catmull-Rom to cubic bezier control points
       final cp1 = Offset(
         p1.dx + (p2.dx - p0.dx) / 6,
@@ -225,13 +220,13 @@ class _CircularWaveformPainter extends CustomPainter {
         p2.dx - (p3.dx - p1.dx) / 6,
         p2.dy - (p3.dy - p1.dy) / 6,
       );
-      
+
       path.cubicTo(cp1.dx, cp1.dy, cp2.dx, cp2.dy, p2.dx, p2.dy);
     }
-    
+
     canvas.drawPath(path, paint);
   }
-  
+
   /// Smooth amplitudes using weighted moving average (circular buffer)
   List<double> _smoothAmplitudes(List<double> amps, {int passes = 3}) {
     var result = List<double>.from(amps);
@@ -247,7 +242,7 @@ class _CircularWaveformPainter extends CustomPainter {
     }
     return result;
   }
-  
+
   @override
   bool shouldRepaint(_CircularWaveformPainter oldDelegate) {
     return oldDelegate.amplitudes != amplitudes;
