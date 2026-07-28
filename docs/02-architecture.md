@@ -147,19 +147,20 @@ lib/data/
 
 ```
 lib/core/
+├── config/
+│   └── runtime_config.dart   ← Optional build-time values from dart-define
 ├── constants/
 │   ├── app_constants.dart    ← AppConstants, StorageKeys, AnimationDurations, TokenCostRates
 │   ├── app_colors.dart       ← AppColors (static color palette)
 │   ├── app_theme.dart        ← MaterialApp theme builder
 │   ├── app_typography.dart   ← AppTypography text styles
 │   ├── token_pricing.dart    ← Per-model cost calculation helpers
-│   ├── telegram_config.dart  ← TelegramConfig.botToken (gitignored; use .example to bootstrap)
 │   └── constants.dart        ← Barrel export
 ├── utils/
 │   ├── result.dart           ← Result<T, E> = Success<T> | Failure<E> (typed error handling)
 │   └── app_error.dart        ← AudioError, TranscriptionError, LLMError typed error classes
 └── logging/
-    └── betterstack_logger.dart ← Remote log shipping to Better Stack (always active)
+    └── betterstack_logger.dart ← Opt-in, privacy-filtered developer diagnostics
 ```
 
 ---
@@ -206,7 +207,7 @@ settingsProvider ──watch──► transcriptionServiceProvider ──creates
 - **Pre-seeded providers, no async loading in UI.** The app pays the startup cost of loading all data before rendering. This eliminates loading skeletons and async edge cases in the UI layer.
 - **Append-only block versions.** AI processing never mutates existing text; it always creates a new `BlockVersion`. This enables full undo/redo without a complex state machine.
 - **Services as provider singletons.** Heavy services (`LLMManager`, `AudioRecorder`, `AudioPlayer`) are `Provider` instances (not `NotifierProvider`) initialized once and disposed with the `ProviderScope`. This avoids repeated initialization and ensures a single active audio session.
-- **Remote logging from all layers.** `BetterStackLogger` is called from data layer, providers, and UI where appropriate. Log calls are fire-and-forget and never affect app behavior.
+- **Opt-in remote diagnostics.** `BetterStackLogger` is a no-op unless explicitly enabled through build-time configuration. It accepts stable event names and privacy-filtered metadata; log failures never affect app behavior.
 
 ---
 
@@ -220,12 +221,11 @@ settingsProvider ──watch──► transcriptionServiceProvider ──creates
 | `just_audio` | `^0.10.5` | Audio playback — implements `AudioPlayerService` |
 | `dio` | `^5.7.0` | HTTP client for Azure Whisper, LLM APIs, Telegram |
 | `http` | `^1.6.0` | HTTP client used by `BetterStackLogger` |
-| `permission_handler` | `^12.0.1` | Runtime permission requests (storage, microphone) |
 | `path_provider` | `^2.1.5` | Platform-appropriate file system paths |
 | `wakelock_plus` | `^1.2.8` | Keeps screen on during active recording |
 | `fl_chart` | `^1.1.1` | Token usage trend charts on Statistics screen |
 | `flutter_animate` | `^4.5.2` | Declarative animation on recording UI |
-| `file_picker` | `^8.0.0` | User-selects storage path and import files |
+| `file_picker` | `^8.0.0` | System picker for imported audio |
 | `package_info_plus` | `^8.3.0` | App version display in Settings |
 | `equatable` | `^2.0.7` | Value equality for all domain entities |
 | `uuid` | `^4.5.1` | UUID generation for session and block IDs |
@@ -238,9 +238,6 @@ settingsProvider ──watch──► transcriptionServiceProvider ──creates
 # Install dependencies
 flutter pub get
 
-# Copy Telegram bot config (required for compilation)
-cp lib/core/constants/telegram_config.dart.example lib/core/constants/telegram_config.dart
-
 # Run on Android device / emulator
 flutter run
 
@@ -251,6 +248,15 @@ flutter build apk --release
 flutter build appbundle --release
 ```
 
-No build-time environment variables are required. Azure and Gemini API keys are entered by the user at runtime in Settings.
+Azure and Gemini API keys are entered by the user at runtime in Settings. A
+clean checkout needs no build-time values. Optional Telegram export and remote
+diagnostics can be enabled with:
 
-> **Note:** `telegram_config.dart` is gitignored in production. The file must exist for the project to compile. The `.example` file is committed and contains placeholder values.
+```bash
+cp config/runtime.example.json config/runtime.local.json
+flutter run --dart-define-from-file=config/runtime.local.json
+```
+
+The local JSON file is ignored by Git. Build-time values are still extractable
+from a distributed mobile binary, so they are intended only for private
+developer builds and restricted, rotatable credentials.

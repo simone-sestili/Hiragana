@@ -196,7 +196,7 @@ Sends the session's transcription content to a user-configured Telegram chat via
 
 ### Behavior details
 
-- **Bot token:** Loaded from `TelegramConfig.botToken` (compiled into the app; `telegram_config.dart` is gitignored in production)
+- **Bot token:** Read from `TELEGRAM_BOT_TOKEN` through `--dart-define-from-file`. The integration is disabled when the value is absent.
 - **Chat ID:** User-entered value from Settings → Notifications section. If empty, no notification is sent.
 - **Message structure:** A divider header message (session title + date) followed by one or more text messages containing the transcription content
 - **Message splitting:** Telegram enforces a 4,096-character limit per message. `TelegramService` splits long content at paragraph boundaries up to this limit.
@@ -204,22 +204,26 @@ Sends the session's transcription content to a user-configured Telegram chat via
 
 ---
 
-## 8. Backup and restore
+## 8. App-specific JSON mirrors
 
 **Entry point:** [`lib/data/storage/local_storage_service.dart`](../lib/data/storage/local_storage_service.dart) — `restoreAllIfNeeded()`  
 **Called by:** `main()` before `runApp()`
 
 ### What it does
 
-On app startup, if SharedPreferences is completely empty (e.g., after a fresh install or clear data), the app looks for a backup file on external storage and restores all sessions and settings from it.
+Sessions and statistics can be mirrored as JSON below the configured
+app-specific storage directory. On startup, the app can recover one of those
+preference entries if it is missing and the mirror remains available.
 
 ### Behavior details
 
 - Checked once at startup before `runApp()`, not at runtime.
-- If SharedPreferences is non-empty, the restore is skipped entirely.
-- The backup file path is determined from the configured or default storage path.
+- Each sessions/statistics entry is checked independently.
+- The mirror path is determined from the configured app-specific storage path.
 - Errors during restore are logged via `BetterStackLogger` but do not crash the app — an empty state is used instead.
-- The backup file is not automatically created; it must be previously exported by the app (via the Export feature) to act as a restore source.
+- Mirrors are updated after the corresponding data changes.
+- Android may remove the entire directory on uninstall. This mechanism is not
+  presented as a portable export or disaster-recovery system.
 
 ---
 
@@ -246,14 +250,19 @@ Allows the user to share or copy the current session's content.
 
 ### What it does
 
-Ships log events to Better Stack (formerly Logtail) for remote monitoring and debugging.
+Ships privacy-filtered technical events to Better Stack for debugging private builds on physical devices, where emulator logs and an attached debugger are not available.
 
 ### Behavior details
 
-- **Always active.** There is no way to disable it at runtime.
-- **Transport:** HTTP POST (fire-and-forget via `http` package).
-- **Endpoint:** `https://s1727065.eu-fsn-3.betterstackdata.com` (hardcoded).
-- **Payload fields:** `dt` (ISO timestamp), `message` (string), `level` (`debug` / `info` / `warning` / `error`), `data` (optional Map), `platform: 'flutter'`.
+- **Disabled by default.** Logging requires `REMOTE_LOGGING_ENABLED=true`, an ingestion host, and a source token.
+- **Configuration:** Values are supplied from an ignored JSON file through `--dart-define-from-file`.
+- **Transport:** HTTP POST through the `http` package.
+- **Payload fields:** timestamp, stable event name, level, platform, and optional sanitized metadata.
+- **Privacy boundary:** Transcriptions, prompts, previews, chat/session/block IDs, credentials, paths, endpoints, request/response bodies, and exception messages are not logged.
+- **Defence in depth:** `TelemetrySanitizer` redacts sensitive metadata keys before transport even if a caller supplies one accidentally.
 - **Error safety:** All exceptions inside `BetterStackLogger` are caught and discarded. Log failures never affect the app.
 
-> **Security note:** The Better Stack source token (`P3csLxy3HhD37ccH92b3W3gn`) is hardcoded in the source file. This token authorizes log ingestion to this specific Better Stack source. Anyone who knows this token can ingest fake logs. If the token needs to be rotated, it must be updated in source code and a new build released.
+> **Security note:** A build-time value is not a durable secret once embedded in
+> a distributed APK. Use remote diagnostics only in private developer builds
+> with a restricted, rotatable ingestion source. Rotate any value that has ever
+> been committed or otherwise exposed.
