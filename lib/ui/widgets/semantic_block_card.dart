@@ -6,7 +6,7 @@ import '../../domain/entities/semantic_block.dart';
 import '../animations/animations.dart';
 
 /// A card widget representing a semantic block.
-/// 
+///
 /// Features:
 /// - Toggle between raw and simplified text
 /// - Block actions menu
@@ -20,7 +20,7 @@ class SemanticBlockCard extends StatefulWidget {
   final VoidCallback? onToggleRawText;
   final Function(String action)? onAction;
   final int index;
-  
+
   const SemanticBlockCard({
     super.key,
     required this.block,
@@ -31,18 +31,18 @@ class SemanticBlockCard extends StatefulWidget {
     this.onAction,
     required this.index,
   });
-  
+
   @override
   State<SemanticBlockCard> createState() => _SemanticBlockCardState();
 }
 
 class _SemanticBlockCardState extends State<SemanticBlockCard> {
   bool _isExpanded = false;
-  
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    
+
     return StaggeredFadeIn(
       index: widget.index,
       child: ScaleTapAnimation(
@@ -80,7 +80,7 @@ class _SemanticBlockCardState extends State<SemanticBlockCard> {
             children: [
               // Header
               _buildHeader(theme),
-              
+
               // Content
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -104,17 +104,17 @@ class _SemanticBlockCardState extends State<SemanticBlockCard> {
                   duration: const Duration(milliseconds: 200),
                 ),
               ),
-              
+
               // Processing indicator
               if (widget.block.status == BlockStatus.processing)
                 LinearProgressIndicator(
                   backgroundColor: theme.colorScheme.surfaceContainerHighest,
                   valueColor: AlwaysStoppedAnimation(AppColors.primaryLight),
                 ),
-              
+
               // Expanded actions
               if (_isExpanded) _buildActions(theme),
-              
+
               // Footer
               _buildFooter(theme),
             ],
@@ -123,7 +123,7 @@ class _SemanticBlockCardState extends State<SemanticBlockCard> {
       ),
     );
   }
-  
+
   Widget _buildHeader(ThemeData theme) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
@@ -139,7 +139,7 @@ class _SemanticBlockCardState extends State<SemanticBlockCard> {
             ),
           ),
           const SizedBox(width: 8),
-          
+
           // Block type badge
           if (widget.block.hasBeenProcessed)
             Container(
@@ -155,9 +155,9 @@ class _SemanticBlockCardState extends State<SemanticBlockCard> {
                 ),
               ),
             ),
-          
+
           const Spacer(),
-          
+
           // Raw/simplified toggle
           IconButton(
             icon: Icon(
@@ -168,7 +168,7 @@ class _SemanticBlockCardState extends State<SemanticBlockCard> {
             tooltip: widget.showRawText ? 'Show simplified' : 'Show raw',
             color: theme.colorScheme.onSurfaceVariant,
           ),
-          
+
           // More actions
           IconButton(
             icon: const Icon(Icons.more_vert, size: 20),
@@ -179,7 +179,7 @@ class _SemanticBlockCardState extends State<SemanticBlockCard> {
       ),
     );
   }
-  
+
   Widget _buildActions(ThemeData theme) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -227,7 +227,7 @@ class _SemanticBlockCardState extends State<SemanticBlockCard> {
       ),
     );
   }
-  
+
   Widget _buildFooter(ThemeData theme) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
@@ -240,9 +240,9 @@ class _SemanticBlockCardState extends State<SemanticBlockCard> {
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
-          
+
           const SizedBox(width: 12),
-          
+
           // Version count
           if (widget.block.versions.length > 1)
             Text(
@@ -251,9 +251,9 @@ class _SemanticBlockCardState extends State<SemanticBlockCard> {
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
-          
+
           const Spacer(),
-          
+
           // Token usage
           if (widget.block.totalTokensUsed > 0)
             Row(
@@ -276,7 +276,7 @@ class _SemanticBlockCardState extends State<SemanticBlockCard> {
       ),
     );
   }
-  
+
   Color _getStatusColor() {
     return switch (widget.block.status) {
       BlockStatus.raw => AppColors.blockRaw,
@@ -291,13 +291,9 @@ class _ActionChip extends StatelessWidget {
   final IconData icon;
   final String label;
   final VoidCallback? onTap;
-  
-  const _ActionChip({
-    required this.icon,
-    required this.label,
-    this.onTap,
-  });
-  
+
+  const _ActionChip({required this.icon, required this.label, this.onTap});
+
   @override
   Widget build(BuildContext context) {
     return ActionChip(

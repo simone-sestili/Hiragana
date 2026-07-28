@@ -1,20 +1,20 @@
 import 'package:equatable/equatable.dart';
 
 /// LLM Provider enumeration
-/// 
+///
 /// Represents the available AI providers for text processing.
 enum LLMProvider {
   /// Azure OpenAI (GPT-4, GPT-4o)
   azureOpenAI('Azure OpenAI', 'azure'),
-  
+
   /// Google Gemini
   googleGemini('Google Gemini', 'gemini');
-  
+
   final String displayName;
   final String key;
-  
+
   const LLMProvider(this.displayName, this.key);
-  
+
   static LLMProvider fromKey(String key) {
     return LLMProvider.values.firstWhere(
       (p) => p.key == key,
@@ -30,19 +30,34 @@ enum LLMModel {
   gpt4Turbo('GPT-4 Turbo', LLMProvider.azureOpenAI, 'gpt-4-turbo', 128000),
   gpt4o('GPT-4o', LLMProvider.azureOpenAI, 'gpt-4o', 128000),
   gpt4oMini('GPT-4o Mini', LLMProvider.azureOpenAI, 'gpt-4o-mini', 128000),
-  
+
   // Google Gemini Models
   geminiPro('Gemini Pro', LLMProvider.googleGemini, 'gemini-pro', 30720),
-  gemini15Pro('Gemini 1.5 Pro', LLMProvider.googleGemini, 'gemini-1.5-pro', 1000000),
-  gemini15Flash('Gemini 1.5 Flash', LLMProvider.googleGemini, 'gemini-1.5-flash', 1000000);
-  
+  gemini15Pro(
+    'Gemini 1.5 Pro',
+    LLMProvider.googleGemini,
+    'gemini-1.5-pro',
+    1000000,
+  ),
+  gemini15Flash(
+    'Gemini 1.5 Flash',
+    LLMProvider.googleGemini,
+    'gemini-1.5-flash',
+    1000000,
+  );
+
   final String displayName;
   final LLMProvider provider;
   final String modelId;
   final int contextWindow;
-  
-  const LLMModel(this.displayName, this.provider, this.modelId, this.contextWindow);
-  
+
+  const LLMModel(
+    this.displayName,
+    this.provider,
+    this.modelId,
+    this.contextWindow,
+  );
+
   static List<LLMModel> forProvider(LLMProvider provider) {
     return LLMModel.values.where((m) => m.provider == provider).toList();
   }
@@ -58,10 +73,10 @@ enum RewriteMode {
   structure('Structure', 'Convert to bullet points or organized format'),
   executive('Executive Summary', 'Create a brief summary for quick reading'),
   notes('Notes Mode', 'Convert to note-taking format');
-  
+
   final String displayName;
   final String description;
-  
+
   const RewriteMode(this.displayName, this.description);
 }
 
@@ -86,7 +101,7 @@ class LLMRequest extends Equatable {
   final LLMModel model;
   final String? systemPrompt;
   final Map<String, dynamic>? additionalParams;
-  
+
   const LLMRequest({
     required this.text,
     required this.mode,
@@ -96,10 +111,16 @@ class LLMRequest extends Equatable {
     this.systemPrompt,
     this.additionalParams,
   });
-  
+
   @override
   List<Object?> get props => [
-    text, mode, strength, provider, model, systemPrompt, additionalParams // Changed name
+    text,
+    mode,
+    strength,
+    provider,
+    model,
+    systemPrompt,
+    additionalParams, // Changed name
   ];
 }
 
@@ -113,7 +134,7 @@ class LLMResponse extends Equatable {
   final LLMProvider provider;
   final LLMModel model;
   final String? finishReason;
-  
+
   const LLMResponse({
     required this.processedText,
     required this.inputTokens,
@@ -124,7 +145,7 @@ class LLMResponse extends Equatable {
     required this.model,
     this.finishReason,
   });
-  
+
   /// Estimated cost in USD based on token rates
   double get estimatedCost {
     const inputRates = {
@@ -135,15 +156,21 @@ class LLMResponse extends Equatable {
       LLMProvider.azureOpenAI: 0.015 / 1000,
       LLMProvider.googleGemini: 0.0005 / 1000,
     };
-    
+
     return (inputTokens * (inputRates[provider] ?? 0)) +
-           (outputTokens * (outputRates[provider] ?? 0));
+        (outputTokens * (outputRates[provider] ?? 0));
   }
-  
+
   @override
   List<Object?> get props => [
-    processedText, inputTokens, outputTokens, totalTokens,
-    processingTime, provider, model, finishReason,
+    processedText,
+    inputTokens,
+    outputTokens,
+    totalTokens,
+    processingTime,
+    provider,
+    model,
+    finishReason,
   ];
 }
 
@@ -155,7 +182,7 @@ class LLMProviderConfig extends Equatable {
   final String? deploymentName;
   final LLMModel defaultModel;
   final bool isConfigured;
-  
+
   const LLMProviderConfig({
     required this.provider,
     required this.apiKey,
@@ -164,7 +191,7 @@ class LLMProviderConfig extends Equatable {
     required this.defaultModel,
     this.isConfigured = false,
   });
-  
+
   LLMProviderConfig copyWith({
     String? apiKey,
     String? endpoint,
@@ -181,9 +208,14 @@ class LLMProviderConfig extends Equatable {
       isConfigured: isConfigured ?? this.isConfigured,
     );
   }
-  
+
   @override
   List<Object?> get props => [
-    provider, apiKey, endpoint, deploymentName, defaultModel, isConfigured
+    provider,
+    apiKey,
+    endpoint,
+    deploymentName,
+    defaultModel,
+    isConfigured,
   ];
 }

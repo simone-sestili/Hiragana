@@ -4,7 +4,7 @@ import 'app_colors.dart';
 import 'app_typography.dart';
 
 /// Hiragana Theme Configuration
-/// 
+///
 /// Design philosophy:
 /// - AMOLED black as default for battery efficiency and premium feel
 /// - Indigo accent for intellectual, calm aesthetic
@@ -14,11 +14,11 @@ abstract final class AppTheme {
   // ══════════════════════════════════════════════════════════════════════════
   // DARK THEME (Default - AMOLED Black)
   // ══════════════════════════════════════════════════════════════════════════
-  
+
   static ThemeData get dark => ThemeData(
     useMaterial3: true,
     brightness: Brightness.dark,
-    
+
     // Color Scheme
     colorScheme: const ColorScheme.dark(
       primary: AppColors.primaryLight,
@@ -53,10 +53,10 @@ abstract final class AppTheme {
       onInverseSurface: AppColors.black,
       inversePrimary: AppColors.primary,
     ),
-    
+
     // Scaffold
     scaffoldBackgroundColor: AppColors.black,
-    
+
     // App Bar
     appBarTheme: const AppBarTheme(
       backgroundColor: AppColors.black,
@@ -77,7 +77,7 @@ abstract final class AppTheme {
         color: AppColors.white,
       ),
     ),
-    
+
     // Bottom Navigation
     bottomNavigationBarTheme: const BottomNavigationBarThemeData(
       backgroundColor: AppColors.surfaceContainerDark,
@@ -88,7 +88,7 @@ abstract final class AppTheme {
       selectedLabelStyle: AppTypography.labelSmall,
       unselectedLabelStyle: AppTypography.labelSmall,
     ),
-    
+
     // Navigation Bar (Material 3)
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: AppColors.surfaceContainerDark,
@@ -101,24 +101,24 @@ abstract final class AppTheme {
       }),
       labelTextStyle: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.selected)) {
-          return AppTypography.labelSmall.copyWith(color: AppColors.primaryLight);
+          return AppTypography.labelSmall.copyWith(
+            color: AppColors.primaryLight,
+          );
         }
         return AppTypography.labelSmall.copyWith(color: AppColors.mediumGray);
       }),
       elevation: 0,
       height: 80,
     ),
-    
+
     // Cards
     cardTheme: CardThemeData(
       color: AppColors.surfaceContainerDark,
       elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
     ),
-    
+
     // Elevated Buttons
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
@@ -126,51 +126,43 @@ abstract final class AppTheme {
         foregroundColor: AppColors.black,
         elevation: 0,
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         textStyle: AppTypography.labelLarge,
       ),
     ),
-    
+
     // Filled Buttons
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: AppColors.primaryLight,
         foregroundColor: AppColors.black,
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         textStyle: AppTypography.labelLarge,
       ),
     ),
-    
+
     // Outlined Buttons
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: AppColors.primaryLight,
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
         side: const BorderSide(color: AppColors.primaryLight, width: 1.5),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         textStyle: AppTypography.labelLarge,
       ),
     ),
-    
+
     // Text Buttons
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         foregroundColor: AppColors.primaryLight,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         textStyle: AppTypography.labelLarge,
       ),
     ),
-    
+
     // Icon Buttons
     iconButtonTheme: IconButtonThemeData(
       style: IconButton.styleFrom(
@@ -178,7 +170,7 @@ abstract final class AppTheme {
         highlightColor: AppColors.primaryLight.withValues(alpha: 0.1),
       ),
     ),
-    
+
     // Floating Action Button
     floatingActionButtonTheme: const FloatingActionButtonThemeData(
       backgroundColor: AppColors.primaryLight,
@@ -187,7 +179,7 @@ abstract final class AppTheme {
       highlightElevation: 8,
       shape: CircleBorder(),
     ),
-    
+
     // Input Decoration
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
@@ -213,35 +205,39 @@ abstract final class AppTheme {
         borderRadius: BorderRadius.circular(12),
         borderSide: const BorderSide(color: AppColors.error, width: 2),
       ),
-      labelStyle: AppTypography.bodyMedium.copyWith(color: AppColors.mediumGray),
+      labelStyle: AppTypography.bodyMedium.copyWith(
+        color: AppColors.mediumGray,
+      ),
       hintStyle: AppTypography.bodyMedium.copyWith(color: AppColors.darkGray),
       errorStyle: AppTypography.bodySmall.copyWith(color: AppColors.error),
     ),
-    
+
     // Chips
     chipTheme: ChipThemeData(
       backgroundColor: AppColors.surfaceContainerHighDark,
       selectedColor: AppColors.primaryContainer,
       disabledColor: AppColors.surfaceContainerDark,
       labelStyle: AppTypography.labelMedium.copyWith(color: AppColors.white),
-      secondaryLabelStyle: AppTypography.labelMedium.copyWith(color: AppColors.primaryLight),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
+      secondaryLabelStyle: AppTypography.labelMedium.copyWith(
+        color: AppColors.primaryLight,
       ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
     ),
-    
+
     // Dialogs
     dialogTheme: DialogThemeData(
       backgroundColor: AppColors.surfaceContainerHighDark,
       elevation: 16,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(24),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      titleTextStyle: AppTypography.headlineSmall.copyWith(
+        color: AppColors.white,
       ),
-      titleTextStyle: AppTypography.headlineSmall.copyWith(color: AppColors.white),
-      contentTextStyle: AppTypography.bodyMedium.copyWith(color: AppColors.white),
+      contentTextStyle: AppTypography.bodyMedium.copyWith(
+        color: AppColors.white,
+      ),
     ),
-    
+
     // Bottom Sheet
     bottomSheetTheme: const BottomSheetThemeData(
       backgroundColor: AppColors.surfaceContainerDark,
@@ -253,25 +249,25 @@ abstract final class AppTheme {
       dragHandleSize: Size(32, 4),
       showDragHandle: true,
     ),
-    
+
     // Snack Bar
     snackBarTheme: SnackBarThemeData(
       backgroundColor: AppColors.surfaceContainerHighestDark,
-      contentTextStyle: AppTypography.bodyMedium.copyWith(color: AppColors.white),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+      contentTextStyle: AppTypography.bodyMedium.copyWith(
+        color: AppColors.white,
       ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       behavior: SnackBarBehavior.floating,
       elevation: 4,
     ),
-    
+
     // Divider
     dividerTheme: const DividerThemeData(
       color: AppColors.surfaceContainerHighestDark,
       thickness: 1,
       space: 1,
     ),
-    
+
     // List Tile
     listTileTheme: ListTileThemeData(
       tileColor: Colors.transparent,
@@ -279,13 +275,13 @@ abstract final class AppTheme {
       iconColor: AppColors.mediumGray,
       textColor: AppColors.white,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       titleTextStyle: AppTypography.bodyLarge.copyWith(color: AppColors.white),
-      subtitleTextStyle: AppTypography.bodySmall.copyWith(color: AppColors.mediumGray),
+      subtitleTextStyle: AppTypography.bodySmall.copyWith(
+        color: AppColors.mediumGray,
+      ),
     ),
-    
+
     // Switch
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith((states) {
@@ -304,7 +300,7 @@ abstract final class AppTheme {
         return Colors.transparent;
       }),
     ),
-    
+
     // Slider
     sliderTheme: SliderThemeData(
       activeTrackColor: AppColors.primaryLight,
@@ -312,24 +308,34 @@ abstract final class AppTheme {
       thumbColor: AppColors.primaryLight,
       overlayColor: AppColors.primaryLight.withValues(alpha: 0.2),
       valueIndicatorColor: AppColors.primaryContainer,
-      valueIndicatorTextStyle: AppTypography.labelMedium.copyWith(color: AppColors.white),
+      valueIndicatorTextStyle: AppTypography.labelMedium.copyWith(
+        color: AppColors.white,
+      ),
     ),
-    
+
     // Progress Indicator
     progressIndicatorTheme: const ProgressIndicatorThemeData(
       color: AppColors.primaryLight,
       linearTrackColor: AppColors.surfaceContainerHighestDark,
       circularTrackColor: AppColors.surfaceContainerHighestDark,
     ),
-    
+
     // Text Theme
     textTheme: TextTheme(
       displayLarge: AppTypography.displayLarge.copyWith(color: AppColors.white),
-      displayMedium: AppTypography.displayMedium.copyWith(color: AppColors.white),
+      displayMedium: AppTypography.displayMedium.copyWith(
+        color: AppColors.white,
+      ),
       displaySmall: AppTypography.displaySmall.copyWith(color: AppColors.white),
-      headlineLarge: AppTypography.headlineLarge.copyWith(color: AppColors.white),
-      headlineMedium: AppTypography.headlineMedium.copyWith(color: AppColors.white),
-      headlineSmall: AppTypography.headlineSmall.copyWith(color: AppColors.white),
+      headlineLarge: AppTypography.headlineLarge.copyWith(
+        color: AppColors.white,
+      ),
+      headlineMedium: AppTypography.headlineMedium.copyWith(
+        color: AppColors.white,
+      ),
+      headlineSmall: AppTypography.headlineSmall.copyWith(
+        color: AppColors.white,
+      ),
       titleLarge: AppTypography.titleLarge.copyWith(color: AppColors.white),
       titleMedium: AppTypography.titleMedium.copyWith(color: AppColors.white),
       titleSmall: AppTypography.titleSmall.copyWith(color: AppColors.white),
@@ -338,21 +344,17 @@ abstract final class AppTheme {
       bodySmall: AppTypography.bodySmall.copyWith(color: AppColors.mediumGray),
       labelLarge: AppTypography.labelLarge.copyWith(color: AppColors.white),
       labelMedium: AppTypography.labelMedium.copyWith(color: AppColors.white),
-      labelSmall: AppTypography.labelSmall.copyWith(color: AppColors.mediumGray),
+      labelSmall: AppTypography.labelSmall.copyWith(
+        color: AppColors.mediumGray,
+      ),
     ),
-    
+
     // Icon Theme
-    iconTheme: const IconThemeData(
-      color: AppColors.white,
-      size: 24,
-    ),
-    
+    iconTheme: const IconThemeData(color: AppColors.white, size: 24),
+
     // Primary Icon Theme
-    primaryIconTheme: const IconThemeData(
-      color: AppColors.black,
-      size: 24,
-    ),
-    
+    primaryIconTheme: const IconThemeData(color: AppColors.black, size: 24),
+
     // Page Transitions
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: {
@@ -360,22 +362,22 @@ abstract final class AppTheme {
         TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
       },
     ),
-    
+
     // Splash Factory (for ink effects)
     splashFactory: InkSparkle.splashFactory,
-    
+
     // Visual Density
     visualDensity: VisualDensity.adaptivePlatformDensity,
   );
-  
+
   // ══════════════════════════════════════════════════════════════════════════
   // LIGHT THEME
   // ══════════════════════════════════════════════════════════════════════════
-  
+
   static ThemeData get light => ThemeData(
     useMaterial3: true,
     brightness: Brightness.light,
-    
+
     colorScheme: const ColorScheme.light(
       primary: AppColors.primary,
       onPrimary: AppColors.white,
@@ -405,9 +407,9 @@ abstract final class AppTheme {
       onInverseSurface: AppColors.white,
       inversePrimary: AppColors.primaryLight,
     ),
-    
+
     scaffoldBackgroundColor: AppColors.offWhite,
-    
+
     appBarTheme: const AppBarTheme(
       backgroundColor: AppColors.offWhite,
       foregroundColor: AppColors.black,
@@ -427,7 +429,7 @@ abstract final class AppTheme {
         color: AppColors.black,
       ),
     ),
-    
+
     cardTheme: CardThemeData(
       color: AppColors.white,
       elevation: 0,
@@ -437,20 +439,18 @@ abstract final class AppTheme {
       ),
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
     ),
-    
+
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
         backgroundColor: AppColors.primary,
         foregroundColor: AppColors.white,
         elevation: 0,
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         textStyle: AppTypography.labelLarge,
       ),
     ),
-    
+
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: AppColors.white,
@@ -470,14 +470,22 @@ abstract final class AppTheme {
       labelStyle: AppTypography.bodyMedium.copyWith(color: AppColors.darkGray),
       hintStyle: AppTypography.bodyMedium.copyWith(color: AppColors.mediumGray),
     ),
-    
+
     textTheme: TextTheme(
       displayLarge: AppTypography.displayLarge.copyWith(color: AppColors.black),
-      displayMedium: AppTypography.displayMedium.copyWith(color: AppColors.black),
+      displayMedium: AppTypography.displayMedium.copyWith(
+        color: AppColors.black,
+      ),
       displaySmall: AppTypography.displaySmall.copyWith(color: AppColors.black),
-      headlineLarge: AppTypography.headlineLarge.copyWith(color: AppColors.black),
-      headlineMedium: AppTypography.headlineMedium.copyWith(color: AppColors.black),
-      headlineSmall: AppTypography.headlineSmall.copyWith(color: AppColors.black),
+      headlineLarge: AppTypography.headlineLarge.copyWith(
+        color: AppColors.black,
+      ),
+      headlineMedium: AppTypography.headlineMedium.copyWith(
+        color: AppColors.black,
+      ),
+      headlineSmall: AppTypography.headlineSmall.copyWith(
+        color: AppColors.black,
+      ),
       titleLarge: AppTypography.titleLarge.copyWith(color: AppColors.black),
       titleMedium: AppTypography.titleMedium.copyWith(color: AppColors.black),
       titleSmall: AppTypography.titleSmall.copyWith(color: AppColors.black),
@@ -488,19 +496,16 @@ abstract final class AppTheme {
       labelMedium: AppTypography.labelMedium.copyWith(color: AppColors.black),
       labelSmall: AppTypography.labelSmall.copyWith(color: AppColors.darkGray),
     ),
-    
-    iconTheme: const IconThemeData(
-      color: AppColors.black,
-      size: 24,
-    ),
-    
+
+    iconTheme: const IconThemeData(color: AppColors.black, size: 24),
+
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: {
         TargetPlatform.android: CupertinoPageTransitionsBuilder(),
         TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
       },
     ),
-    
+
     splashFactory: InkSparkle.splashFactory,
     visualDensity: VisualDensity.adaptivePlatformDensity,
   );

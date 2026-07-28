@@ -4,6 +4,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_typography.dart';
 import '../../domain/entities/semantic_block.dart';
 import '../../domain/entities/llm_entities.dart';
+import '../../domain/entities/transcription_session.dart';
 import '../../providers/session_providers.dart';
 import '../../providers/block_providers.dart';
 import '../widgets/semantic_block_card.dart';
@@ -11,7 +12,7 @@ import '../widgets/semantic_block_card.dart';
 /// Block editor screen for viewing and editing semantic blocks.
 class BlockEditorScreen extends ConsumerStatefulWidget {
   const BlockEditorScreen({super.key});
-  
+
   @override
   ConsumerState<BlockEditorScreen> createState() => _BlockEditorScreenState();
 }
@@ -23,22 +24,20 @@ class _BlockEditorScreenState extends ConsumerState<BlockEditorScreen> {
     final showRawText = ref.watch(showRawTextProvider);
     final processingState = ref.watch(blockProcessingProvider);
     final theme = Theme.of(context);
-    
+
     if (session == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Session')),
         body: const Center(child: Text('No session selected')),
       );
     }
-    
+
     return Scaffold(
       appBar: AppBar(
         title: Text(session.title),
         actions: [
           IconButton(
-            icon: Icon(
-              showRawText ? Icons.visibility_off : Icons.visibility,
-            ),
+            icon: Icon(showRawText ? Icons.visibility_off : Icons.visibility),
             onPressed: () {
               ref.read(showRawTextProvider.notifier).toggle();
             },
@@ -89,10 +88,10 @@ class _BlockEditorScreenState extends ConsumerState<BlockEditorScreen> {
               backgroundColor: theme.colorScheme.surfaceContainerHighest,
               valueColor: const AlwaysStoppedAnimation(AppColors.primaryLight),
             ),
-          
+
           // Session metadata
           _buildSessionHeader(session, theme),
-          
+
           // Blocks list
           Expanded(
             child: session.blocks.isEmpty
@@ -108,8 +107,8 @@ class _BlockEditorScreenState extends ConsumerState<BlockEditorScreen> {
       ),
     );
   }
-  
-  Widget _buildSessionHeader(session, ThemeData theme) {
+
+  Widget _buildSessionHeader(TranscriptionSession session, ThemeData theme) {
     return Container(
       padding: const EdgeInsets.all(16),
       color: theme.colorScheme.surfaceContainer,
@@ -140,7 +139,7 @@ class _BlockEditorScreenState extends ConsumerState<BlockEditorScreen> {
       ),
     );
   }
-  
+
   Widget _buildEmptyState(ThemeData theme) {
     return Center(
       child: Column(
@@ -169,7 +168,7 @@ class _BlockEditorScreenState extends ConsumerState<BlockEditorScreen> {
       ),
     );
   }
-  
+
   Widget _buildBlocksList(List<SemanticBlock> blocks, bool showRawText) {
     return ListView.builder(
       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -177,7 +176,7 @@ class _BlockEditorScreenState extends ConsumerState<BlockEditorScreen> {
       itemBuilder: (context, index) {
         final block = blocks[index];
         final selectedBlock = ref.watch(selectedBlockProvider);
-        
+
         return SemanticBlockCard(
           block: block,
           showRawText: showRawText,
@@ -194,11 +193,11 @@ class _BlockEditorScreenState extends ConsumerState<BlockEditorScreen> {
       },
     );
   }
-  
+
   void _handleBlockAction(String action, SemanticBlock block) {
     final processingNotifier = ref.read(blockProcessingProvider.notifier);
     final sessionNotifier = ref.read(currentSessionProvider.notifier);
-    
+
     switch (action) {
       case 'simplify':
         processingNotifier.processBlock(block, RewriteMode.simplify);
@@ -220,7 +219,7 @@ class _BlockEditorScreenState extends ConsumerState<BlockEditorScreen> {
         break;
     }
   }
-  
+
   void _simplifyAllBlocks(List<SemanticBlock> blocks) {
     final processingNotifier = ref.read(blockProcessingProvider.notifier);
     for (final block in blocks) {
@@ -229,7 +228,7 @@ class _BlockEditorScreenState extends ConsumerState<BlockEditorScreen> {
       }
     }
   }
-  
+
   void _showRewriteOptions(List<SemanticBlock> blocks) {
     showModalBottomSheet(
       context: context,
@@ -239,35 +238,36 @@ class _BlockEditorScreenState extends ConsumerState<BlockEditorScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Rewrite All Blocks',
-              style: AppTypography.titleLarge,
-            ),
+            Text('Rewrite All Blocks', style: AppTypography.titleLarge),
             const SizedBox(height: 16),
             Wrap(
               spacing: 8,
               runSpacing: 8,
-              children: RewriteMode.values.map((mode) => ActionChip(
-                label: Text(mode.displayName),
-                onPressed: () {
-                  Navigator.pop(context);
-                  _processAllBlocks(blocks, mode);
-                },
-              )).toList(),
+              children: RewriteMode.values
+                  .map(
+                    (mode) => ActionChip(
+                      label: Text(mode.displayName),
+                      onPressed: () {
+                        Navigator.pop(context);
+                        _processAllBlocks(blocks, mode);
+                      },
+                    ),
+                  )
+                  .toList(),
             ),
           ],
         ),
       ),
     );
   }
-  
+
   void _processAllBlocks(List<SemanticBlock> blocks, RewriteMode mode) {
     final processingNotifier = ref.read(blockProcessingProvider.notifier);
     for (final block in blocks) {
       processingNotifier.processBlock(block, mode);
     }
   }
-  
+
   void _handleMenuAction(String action, session) {
     switch (action) {
       case 'export':
@@ -287,18 +287,14 @@ class _StatChip extends StatelessWidget {
   final IconData icon;
   final String label;
   final Color? color;
-  
-  const _StatChip({
-    required this.icon,
-    required this.label,
-    this.color,
-  });
-  
+
+  const _StatChip({required this.icon, required this.label, this.color});
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final effectiveColor = color ?? theme.colorScheme.onSurfaceVariant;
-    
+
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
