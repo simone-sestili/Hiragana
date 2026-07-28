@@ -12,23 +12,21 @@ import '../../providers/settings_provider.dart';
 /// Settings screen for app configuration.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
-  
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider);
     final theme = Theme.of(context);
-    
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Settings'),
-      ),
+      appBar: AppBar(title: const Text('Settings')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
         children: [
           // Appearance section
           _buildSectionHeader('Appearance', theme),
           _buildThemeSelector(settings, ref, theme),
-          
+
           // AI Providers section
           _buildSectionHeader('AI Providers', theme),
           _buildProviderSelector(settings, ref, theme),
@@ -38,19 +36,19 @@ class SettingsScreen extends ConsumerWidget {
           // Notifications section
           _buildSectionHeader('Notifications', theme),
           _buildTelegramSettings(settings, ref, theme),
-          
+
           // Processing section
           _buildSectionHeader('Processing', theme),
           _buildSimplificationStrength(settings, ref, theme),
           _buildAutoSimplifyToggle(settings, ref),
-          
+
           // Recording section
           _buildSectionHeader('Recording', theme),
           _buildStoragePath(settings, ref, theme),
           _buildHighQualityAudioToggle(settings, ref),
           _buildKeepScreenAwakeToggle(settings, ref),
           _buildDeleteOldRecordings(ref, theme),
-          
+
           // Feedback section
           _buildSectionHeader('Feedback', theme),
           _buildHapticFeedbackToggle(settings, ref),
@@ -60,13 +58,13 @@ class SettingsScreen extends ConsumerWidget {
           _buildAboutTile(theme),
           _buildPrivacyTile(theme),
           _buildVersionTile(theme),
-          
+
           const SizedBox(height: 32),
         ],
       ),
     );
   }
-  
+
   Widget _buildSectionHeader(String title, ThemeData theme) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
@@ -79,8 +77,12 @@ class SettingsScreen extends ConsumerWidget {
       ),
     );
   }
-  
-  Widget _buildThemeSelector(AppSettings settings, WidgetRef ref, ThemeData theme) {
+
+  Widget _buildThemeSelector(
+    AppSettings settings,
+    WidgetRef ref,
+    ThemeData theme,
+  ) {
     return ListTile(
       leading: const Icon(Icons.palette_outlined),
       title: const Text('Theme'),
@@ -89,31 +91,41 @@ class SettingsScreen extends ConsumerWidget {
       onTap: () => _showThemeDialog(ref, settings.themeMode),
     );
   }
-  
+
   void _showThemeDialog(WidgetRef ref, AppThemeMode currentMode) {
     showDialog(
       context: ref.context,
       builder: (context) => AlertDialog(
         title: const Text('Select Theme'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: AppThemeMode.values.map((mode) => RadioListTile<AppThemeMode>(
-            title: Text(mode.displayName),
-            value: mode,
-            groupValue: currentMode,
-            onChanged: (value) {
-              if (value != null) {
-                ref.read(settingsProvider.notifier).updateTheme(value);
-                Navigator.pop(context);
-              }
-            },
-          )).toList(),
+        content: RadioGroup<AppThemeMode>(
+          groupValue: currentMode,
+          onChanged: (value) {
+            if (value != null) {
+              ref.read(settingsProvider.notifier).updateTheme(value);
+              Navigator.pop(context);
+            }
+          },
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: AppThemeMode.values
+                .map(
+                  (mode) => RadioListTile<AppThemeMode>(
+                    title: Text(mode.displayName),
+                    value: mode,
+                  ),
+                )
+                .toList(),
+          ),
         ),
       ),
     );
   }
-  
-  Widget _buildProviderSelector(AppSettings settings, WidgetRef ref, ThemeData theme) {
+
+  Widget _buildProviderSelector(
+    AppSettings settings,
+    WidgetRef ref,
+    ThemeData theme,
+  ) {
     return ListTile(
       leading: const Icon(Icons.smart_toy_outlined),
       title: const Text('Default AI Provider'),
@@ -124,63 +136,81 @@ class SettingsScreen extends ConsumerWidget {
       onTap: () => _showProviderDialog(ref, settings.selectedProvider),
     );
   }
-  
+
   void _showProviderDialog(WidgetRef ref, String currentProvider) {
     showDialog(
       context: ref.context,
       builder: (context) => AlertDialog(
         title: const Text('Select Provider'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: LLMProvider.values.map((provider) => RadioListTile<String>(
-            title: Text(provider.displayName),
-            value: provider.key,
-            groupValue: currentProvider,
-            onChanged: (value) {
-              if (value != null) {
-                ref.read(settingsProvider.notifier).updateProvider(value);
-                Navigator.pop(context);
-              }
-            },
-          )).toList(),
+        content: RadioGroup<String>(
+          groupValue: currentProvider,
+          onChanged: (value) {
+            if (value != null) {
+              ref.read(settingsProvider.notifier).updateProvider(value);
+              Navigator.pop(context);
+            }
+          },
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: LLMProvider.values
+                .map(
+                  (provider) => RadioListTile<String>(
+                    title: Text(provider.displayName),
+                    value: provider.key,
+                  ),
+                )
+                .toList(),
+          ),
         ),
       ),
     );
   }
-  
-  Widget _buildAzureSettings(AppSettings settings, WidgetRef ref, ThemeData theme) {
+
+  Widget _buildAzureSettings(
+    AppSettings settings,
+    WidgetRef ref,
+    ThemeData theme,
+  ) {
     return ExpansionTile(
       leading: const Icon(Icons.cloud_outlined),
       title: const Text('Azure OpenAI'),
       subtitle: Text(
         settings.isAzureConfigured ? 'Configured' : 'Not configured',
         style: TextStyle(
-          color: settings.isAzureConfigured ? AppColors.success : AppColors.warning,
+          color: settings.isAzureConfigured
+              ? AppColors.success
+              : AppColors.warning,
         ),
       ),
-      children: [
-        _AzureConfigForm(settings: settings),
-      ],
+      children: [_AzureConfigForm(settings: settings)],
     );
   }
-  
-  Widget _buildGeminiSettings(AppSettings settings, WidgetRef ref, ThemeData theme) {
+
+  Widget _buildGeminiSettings(
+    AppSettings settings,
+    WidgetRef ref,
+    ThemeData theme,
+  ) {
     return ExpansionTile(
       leading: const Icon(Icons.auto_awesome),
       title: const Text('Google Gemini'),
       subtitle: Text(
         settings.isGeminiConfigured ? 'Configured' : 'Not configured',
         style: TextStyle(
-          color: settings.isGeminiConfigured ? AppColors.success : AppColors.warning,
+          color: settings.isGeminiConfigured
+              ? AppColors.success
+              : AppColors.warning,
         ),
       ),
-      children: [
-        _GeminiConfigForm(settings: settings),
-      ],
+      children: [_GeminiConfigForm(settings: settings)],
     );
   }
-  
-  Widget _buildSimplificationStrength(AppSettings settings, WidgetRef ref, ThemeData theme) {
+
+  Widget _buildSimplificationStrength(
+    AppSettings settings,
+    WidgetRef ref,
+    ThemeData theme,
+  ) {
     return ListTile(
       leading: const Icon(Icons.tune),
       title: const Text('Simplification Strength'),
@@ -195,7 +225,9 @@ class SettingsScreen extends ConsumerWidget {
             divisions: 2,
             label: settings.simplificationStrength.displayName,
             onChanged: (value) {
-              ref.read(settingsProvider.notifier).updateSimplificationStrength(value.toInt());
+              ref
+                  .read(settingsProvider.notifier)
+                  .updateSimplificationStrength(value.toInt());
             },
           ),
           Row(
@@ -210,8 +242,12 @@ class SettingsScreen extends ConsumerWidget {
       ),
     );
   }
-  
-  Widget _buildStoragePath(AppSettings settings, WidgetRef ref, ThemeData theme) {
+
+  Widget _buildStoragePath(
+    AppSettings settings,
+    WidgetRef ref,
+    ThemeData theme,
+  ) {
     return ListTile(
       leading: const Icon(Icons.folder_outlined),
       title: const Text('Storage Location'),
@@ -228,7 +264,7 @@ class SettingsScreen extends ConsumerWidget {
       onTap: () => _selectStoragePath(ref),
     );
   }
-  
+
   Future<void> _selectStoragePath(WidgetRef ref) async {
     try {
       // Get default external storage path
@@ -238,29 +274,17 @@ class SettingsScreen extends ConsumerWidget {
       } else {
         directory = await getApplicationDocumentsDirectory();
       }
-      
+
       if (directory == null) return;
-      
-      // Create default path: main storage / Recordings / Hiragana
-      String defaultPath;
-      if (Platform.isAndroid) {
-        // On Android, navigate to the external storage root
-        final pathSegments = directory.path.split('/');
-        final storageIndex = pathSegments.indexWhere((s) => s == 'storage');
-        if (storageIndex != -1 && pathSegments.length > storageIndex + 2) {
-          final basePath = pathSegments.sublist(0, storageIndex + 3).join('/');
-          defaultPath = '$basePath/Recordings/Hiragana';
-        } else {
-          defaultPath = '${directory.path}/Recordings/Hiragana';
-        }
-      } else {
-        defaultPath = '${directory.path}/Recordings/Hiragana';
-      }
-      
+
+      // Keep generated files inside the app-specific directory. Android grants
+      // access to this location without broad storage permissions.
+      final defaultPath = '${directory.path}/Hiragana';
+
       // For now, just use the default path
       // In the future, you could show a folder picker dialog
       ref.read(settingsProvider.notifier).updateStoragePath(defaultPath);
-      
+
       if (!ref.context.mounted) return;
       ScaffoldMessenger.of(ref.context).showSnackBar(
         SnackBar(
@@ -290,7 +314,7 @@ class SettingsScreen extends ConsumerWidget {
       },
     );
   }
-  
+
   Widget _buildHighQualityAudioToggle(AppSettings settings, WidgetRef ref) {
     return SwitchListTile(
       secondary: const Icon(Icons.high_quality),
@@ -302,7 +326,7 @@ class SettingsScreen extends ConsumerWidget {
       },
     );
   }
-  
+
   Widget _buildKeepScreenAwakeToggle(AppSettings settings, WidgetRef ref) {
     return SwitchListTile(
       secondary: const Icon(Icons.screen_lock_portrait),
@@ -314,7 +338,7 @@ class SettingsScreen extends ConsumerWidget {
       },
     );
   }
-  
+
   Widget _buildDeleteOldRecordings(WidgetRef ref, ThemeData theme) {
     return ListTile(
       leading: Icon(Icons.delete_sweep_outlined, color: AppColors.warning),
@@ -340,20 +364,28 @@ class SettingsScreen extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Delete audio recording files older than:',
-                  ),
+                  const Text('Delete audio recording files older than:'),
                   const SizedBox(height: 16),
-                  ...([30, 60, 90].map((days) => RadioListTile<int>(
-                    title: Text('$days days'),
-                    value: days,
+                  RadioGroup<int>(
                     groupValue: selectedDays,
-                    onChanged: (v) {
-                      if (v != null) setDialogState(() => selectedDays = v);
+                    onChanged: (value) {
+                      if (value != null) {
+                        setDialogState(() => selectedDays = value);
+                      }
                     },
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                  ))),
+                    child: Column(
+                      children: [30, 60, 90]
+                          .map(
+                            (days) => RadioListTile<int>(
+                              title: Text('$days days'),
+                              value: days,
+                              dense: true,
+                              contentPadding: EdgeInsets.zero,
+                            ),
+                          )
+                          .toList(),
+                    ),
+                  ),
                   const SizedBox(height: 8),
                   Text(
                     'Only .m4a audio files will be deleted.\n'
@@ -425,7 +457,7 @@ class SettingsScreen extends ConsumerWidget {
         SnackBar(
           content: Text(
             deletedCount > 0
-                ? 'Deleted $deletedCount file${deletedCount > 1 ? 's' : ''} (${freedMB} MB freed)'
+                ? 'Deleted $deletedCount file${deletedCount > 1 ? 's' : ''} ($freedMB MB freed)'
                 : 'No recordings older than $selectedDays days found',
           ),
         ),
@@ -452,8 +484,12 @@ class SettingsScreen extends ConsumerWidget {
       },
     );
   }
-  
-  Widget _buildTelegramSettings(AppSettings settings, WidgetRef ref, ThemeData theme) {
+
+  Widget _buildTelegramSettings(
+    AppSettings settings,
+    WidgetRef ref,
+    ThemeData theme,
+  ) {
     return ExpansionTile(
       leading: const Icon(Icons.send_rounded),
       title: const Text('Telegram'),
@@ -481,7 +517,7 @@ class SettingsScreen extends ConsumerWidget {
       },
     );
   }
-  
+
   Widget _buildPrivacyTile(ThemeData theme) {
     return ListTile(
       leading: const Icon(Icons.privacy_tip_outlined),
@@ -492,7 +528,7 @@ class SettingsScreen extends ConsumerWidget {
       },
     );
   }
-  
+
   Widget _buildVersionTile(ThemeData theme) {
     return FutureBuilder<PackageInfo>(
       future: PackageInfo.fromPlatform(),
@@ -512,9 +548,9 @@ class SettingsScreen extends ConsumerWidget {
 /// Stateful widget to manage Azure configuration form with controllers
 class _AzureConfigForm extends ConsumerStatefulWidget {
   const _AzureConfigForm({required this.settings});
-  
+
   final AppSettings settings;
-  
+
   @override
   ConsumerState<_AzureConfigForm> createState() => _AzureConfigFormState();
 }
@@ -524,16 +560,24 @@ class _AzureConfigFormState extends ConsumerState<_AzureConfigForm> {
   late TextEditingController _apiKeyController;
   late TextEditingController _apiVersionController;
   late TextEditingController _deploymentNameController;
-  
+
   @override
   void initState() {
     super.initState();
-    _endpointController = TextEditingController(text: widget.settings.azureEndpoint);
-    _apiKeyController = TextEditingController(text: widget.settings.azureApiKey);
-    _apiVersionController = TextEditingController(text: widget.settings.azureApiVersion);
-    _deploymentNameController = TextEditingController(text: widget.settings.azureDeploymentName);
+    _endpointController = TextEditingController(
+      text: widget.settings.azureEndpoint,
+    );
+    _apiKeyController = TextEditingController(
+      text: widget.settings.azureApiKey,
+    );
+    _apiVersionController = TextEditingController(
+      text: widget.settings.azureApiVersion,
+    );
+    _deploymentNameController = TextEditingController(
+      text: widget.settings.azureDeploymentName,
+    );
   }
-  
+
   @override
   void didUpdateWidget(_AzureConfigForm oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -547,11 +591,13 @@ class _AzureConfigFormState extends ConsumerState<_AzureConfigForm> {
     if (widget.settings.azureApiVersion != oldWidget.settings.azureApiVersion) {
       _apiVersionController.text = widget.settings.azureApiVersion ?? '';
     }
-    if (widget.settings.azureDeploymentName != oldWidget.settings.azureDeploymentName) {
-      _deploymentNameController.text = widget.settings.azureDeploymentName ?? '';
+    if (widget.settings.azureDeploymentName !=
+        oldWidget.settings.azureDeploymentName) {
+      _deploymentNameController.text =
+          widget.settings.azureDeploymentName ?? '';
     }
   }
-  
+
   @override
   void dispose() {
     _endpointController.dispose();
@@ -560,7 +606,7 @@ class _AzureConfigFormState extends ConsumerState<_AzureConfigForm> {
     _deploymentNameController.dispose();
     super.dispose();
   }
-  
+
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -574,7 +620,9 @@ class _AzureConfigFormState extends ConsumerState<_AzureConfigForm> {
               helperText: 'e.g., https://your-resource.openai.azure.com',
             ),
             onChanged: (value) {
-              ref.read(settingsProvider.notifier).updateAzureConfig(endpoint: value);
+              ref
+                  .read(settingsProvider.notifier)
+                  .updateAzureConfig(endpoint: value);
             },
           ),
           const SizedBox(height: 16),
@@ -586,7 +634,9 @@ class _AzureConfigFormState extends ConsumerState<_AzureConfigForm> {
             ),
             obscureText: true,
             onChanged: (value) {
-              ref.read(settingsProvider.notifier).updateAzureConfig(apiKey: value);
+              ref
+                  .read(settingsProvider.notifier)
+                  .updateAzureConfig(apiKey: value);
             },
           ),
           const SizedBox(height: 16),
@@ -597,7 +647,9 @@ class _AzureConfigFormState extends ConsumerState<_AzureConfigForm> {
               helperText: 'e.g., 2025-03-01-preview',
             ),
             onChanged: (value) {
-              ref.read(settingsProvider.notifier).updateAzureConfig(apiVersion: value);
+              ref
+                  .read(settingsProvider.notifier)
+                  .updateAzureConfig(apiVersion: value);
             },
           ),
           const SizedBox(height: 16),
@@ -608,7 +660,9 @@ class _AzureConfigFormState extends ConsumerState<_AzureConfigForm> {
               helperText: 'Your model deployment name',
             ),
             onChanged: (value) {
-              ref.read(settingsProvider.notifier).updateAzureConfig(deploymentName: value);
+              ref
+                  .read(settingsProvider.notifier)
+                  .updateAzureConfig(deploymentName: value);
             },
           ),
           const SizedBox(height: 16),
@@ -621,22 +675,24 @@ class _AzureConfigFormState extends ConsumerState<_AzureConfigForm> {
 /// Stateful widget to manage Gemini configuration form with controllers
 class _GeminiConfigForm extends ConsumerStatefulWidget {
   const _GeminiConfigForm({required this.settings});
-  
+
   final AppSettings settings;
-  
+
   @override
   ConsumerState<_GeminiConfigForm> createState() => _GeminiConfigFormState();
 }
 
 class _GeminiConfigFormState extends ConsumerState<_GeminiConfigForm> {
   late TextEditingController _apiKeyController;
-  
+
   @override
   void initState() {
     super.initState();
-    _apiKeyController = TextEditingController(text: widget.settings.geminiApiKey);
+    _apiKeyController = TextEditingController(
+      text: widget.settings.geminiApiKey,
+    );
   }
-  
+
   @override
   void didUpdateWidget(_GeminiConfigForm oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -645,13 +701,13 @@ class _GeminiConfigFormState extends ConsumerState<_GeminiConfigForm> {
       _apiKeyController.text = widget.settings.geminiApiKey ?? '';
     }
   }
-  
+
   @override
   void dispose() {
     _apiKeyController.dispose();
     super.dispose();
   }
-  
+
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -666,7 +722,9 @@ class _GeminiConfigFormState extends ConsumerState<_GeminiConfigForm> {
             ),
             obscureText: true,
             onChanged: (value) {
-              ref.read(settingsProvider.notifier).updateGeminiConfig(apiKey: value);
+              ref
+                  .read(settingsProvider.notifier)
+                  .updateGeminiConfig(apiKey: value);
             },
           ),
           const SizedBox(height: 16),
@@ -684,7 +742,8 @@ class _TelegramConfigForm extends ConsumerStatefulWidget {
   final AppSettings settings;
 
   @override
-  ConsumerState<_TelegramConfigForm> createState() => _TelegramConfigFormState();
+  ConsumerState<_TelegramConfigForm> createState() =>
+      _TelegramConfigFormState();
 }
 
 class _TelegramConfigFormState extends ConsumerState<_TelegramConfigForm> {
@@ -694,8 +753,9 @@ class _TelegramConfigFormState extends ConsumerState<_TelegramConfigForm> {
   @override
   void initState() {
     super.initState();
-    _chatIdController =
-        TextEditingController(text: widget.settings.telegramChatId ?? '');
+    _chatIdController = TextEditingController(
+      text: widget.settings.telegramChatId ?? '',
+    );
   }
 
   @override
@@ -780,9 +840,18 @@ class _TelegramConfigFormState extends ConsumerState<_TelegramConfigForm> {
                   ),
                   const SizedBox(height: 8),
                   _helpStep('1', 'Apri Telegram e cerca il bot @userinfobot'),
-                  _helpStep('2', 'Invia qualsiasi messaggio al bot (es. /start)'),
-                  _helpStep('3', 'Il bot risponde con il tuo ID numerico nel campo "Id:"'),
-                  _helpStep('4', 'Copia quel numero e incollalo nel campo qui sopra'),
+                  _helpStep(
+                    '2',
+                    'Invia qualsiasi messaggio al bot (es. /start)',
+                  ),
+                  _helpStep(
+                    '3',
+                    'Il bot risponde con il tuo ID numerico nel campo "Id:"',
+                  ),
+                  _helpStep(
+                    '4',
+                    'Copia quel numero e incollalo nel campo qui sopra',
+                  ),
                   const SizedBox(height: 8),
                   Text(
                     'Il tuo Chat ID è un numero, es. 123456789',
@@ -838,4 +907,3 @@ class _TelegramConfigFormState extends ConsumerState<_TelegramConfigForm> {
     );
   }
 }
-

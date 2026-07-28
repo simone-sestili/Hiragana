@@ -21,17 +21,17 @@ class SettingsNotifier extends Notifier<AppSettings> {
   void _persist() {
     _storage.saveSettings(state);
   }
-  
+
   void updateTheme(AppThemeMode mode) {
     state = state.copyWith(themeMode: mode);
     _persist();
   }
-  
+
   void updateProvider(String provider) {
     state = state.copyWith(selectedProvider: provider);
     _persist();
   }
-  
+
   // Modified to accept an int level and convert to SimplificationStrength
   void updateSimplificationStrength(int strengthLevel) {
     final strength = SimplificationStrength.values.firstWhere(
@@ -41,17 +41,17 @@ class SettingsNotifier extends Notifier<AppSettings> {
     state = state.copyWith(simplificationStrength: strength);
     _persist();
   }
-  
+
   void updateLanguage(String languageCode) {
     state = state.copyWith(languageCode: languageCode);
     _persist();
   }
-  
+
   void completeOnboarding() {
     state = state.copyWith(onboardingComplete: true);
     _persist();
   }
-  
+
   void updateAzureConfig({
     String? apiKey,
     String? endpoint,
@@ -60,43 +60,45 @@ class SettingsNotifier extends Notifier<AppSettings> {
   }) {
     state = state.copyWith(
       azureApiKey: apiKey?.trim() ?? state.azureApiKey,
-      azureEndpoint: endpoint?.trim().replaceAll(RegExp(r'^/+|/+$'), '') ?? state.azureEndpoint,
+      azureEndpoint:
+          endpoint?.trim().replaceAll(RegExp(r'^/+|/+$'), '') ??
+          state.azureEndpoint,
       azureDeploymentName: deploymentName?.trim() ?? state.azureDeploymentName,
       azureApiVersion: apiVersion?.trim() ?? state.azureApiVersion,
     );
     _persist();
   }
-  
+
   void updateGeminiConfig({String? apiKey}) {
     state = state.copyWith(geminiApiKey: apiKey?.trim() ?? state.geminiApiKey);
     _persist();
   }
-  
+
   void updateAutoSimplify(bool enabled) {
     state = state.copyWith(autoSimplify: enabled);
     _persist();
   }
-  
+
   void updateShowRawTextByDefault(bool enabled) {
     state = state.copyWith(showRawTextByDefault: enabled);
     _persist();
   }
-  
+
   void updateHapticFeedback(bool enabled) {
     state = state.copyWith(hapticFeedbackEnabled: enabled);
     _persist();
   }
-  
+
   void updateKeepScreenAwake(bool enabled) {
     state = state.copyWith(keepScreenAwake: enabled);
     _persist();
   }
-  
+
   void updateHighQualityAudio(bool enabled) {
     state = state.copyWith(highQualityAudio: enabled);
     _persist();
   }
-  
+
   void updateStoragePath(String path) {
     state = state.copyWith(storagePath: path);
     _persist();
@@ -106,12 +108,12 @@ class SettingsNotifier extends Notifier<AppSettings> {
     state = state.copyWith(telegramChatId: chatId.trim());
     _persist();
   }
-  
+
   void loadSettings(AppSettings settings) {
     state = settings;
     _persist();
   }
-  
+
   void resetToDefaults() {
     state = const AppSettings();
     _persist();
@@ -119,7 +121,9 @@ class SettingsNotifier extends Notifier<AppSettings> {
 }
 
 /// Settings provider
-final settingsProvider = NotifierProvider<SettingsNotifier, AppSettings>(SettingsNotifier.new);
+final settingsProvider = NotifierProvider<SettingsNotifier, AppSettings>(
+  SettingsNotifier.new,
+);
 
 /// Theme mode provider derived from settings
 final themeModeProvider = Provider<AppThemeMode>((ref) {
