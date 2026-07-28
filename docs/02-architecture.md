@@ -7,38 +7,21 @@
 
 ## 1. High-level architecture diagram
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                        UI Layer                             │
-│  screens/  │  widgets/  │  animations/  │  navigation/     │
-│  (Flutter Widgets — no business logic, no direct I/O)       │
-└───────────────────────────┬─────────────────────────────────┘
-                            │ watches / reads / calls
-┌───────────────────────────▼─────────────────────────────────┐
-│                  State Management                            │
-│                providers/ (Riverpod)                         │
-│  RecordingNotifier │ SessionsListNotifier │ SettingsNotifier │
-│  BlockProcessingNotifier │ StatisticsNotifier │ ...          │
-└───────────────────────────┬─────────────────────────────────┘
-                            │ calls domain interfaces
-┌───────────────────────────▼─────────────────────────────────┐
-│                     Domain Layer                             │
-│  entities/  │  repositories/  │  services/ (interfaces)     │
-│  (Pure Dart — no Flutter, no platform code)                  │
-└───────────────────────────┬─────────────────────────────────┘
-                            │ implemented by
-┌───────────────────────────▼─────────────────────────────────┐
-│                      Data Layer                              │
-│  storage/  │  audio/  │  llm/  │  services/                 │
-│  (All I/O: disk, network, platform audio APIs)               │
-└───────────────────────────┬─────────────────────────────────┘
-                            │ calls
-┌───────────────────────────▼─────────────────────────────────┐
-│                  External Services                           │
-│  Azure Whisper  │  Azure OpenAI GPT  │  Google Gemini        │
-│  Telegram Bot API  │  Better Stack Logging                   │
-└─────────────────────────────────────────────────────────────┘
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/architecture-dark.png">
+  <img alt="Hiragana component architecture: UI layer, Riverpod providers, domain layer, and data layer on the device, with local storage, the Android native audio-split channel, and external Azure OpenAI, Google Gemini, Telegram, and Better Stack services" src="assets/architecture-light.png">
+</picture>
+
+The UI renders provider state and holds no business logic. Riverpod providers
+call domain interfaces; the domain layer is pure Dart and is implemented by the
+data layer, which owns every disk, network, and platform call. External
+services — Azure OpenAI for transcription and chat, Google Gemini for chat,
+plus the optional Telegram Bot API and Better Stack ingestion — are reached
+only from the data layer, using credentials the user enters at runtime.
+
+An interactive version of this diagram, with search, focus, and relationship
+tracing, is available at [`diagrams/architecture.html`](./diagrams/architecture.html).
+Its source specification is [`diagrams/architecture.architecture.json`](./diagrams/architecture.architecture.json).
 
 ---
 
@@ -92,7 +75,7 @@ Providers are the boundary between UI and domain. Each `Notifier` or `Provider` 
 | `llmManagerProvider` | `Provider<LLMManager>` | LLM provider manager singleton | — |
 | `audioRecorderProvider` | `Provider<AudioRecorderService>` | Audio recorder singleton | — |
 | `audioPlayerProvider` | `Provider<AudioPlayerService>` | Audio player singleton | — |
-| `transcriptionServiceProvider` | `Provider<TranscriptionService>` | Azure Whisper client (watches `settingsProvider`) | — |
+| `transcriptionServiceProvider` | `Provider<TranscriptionService>` | Azure OpenAI transcription client (watches `settingsProvider`) | — |
 | `semanticSegmenterProvider` | `Provider<SemanticSegmenter>` | Text segmentation service | — |
 
 ### Domain layer (`lib/domain/`)
@@ -129,7 +112,7 @@ lib/data/
 ├── audio/
 │   ├── audio_recorder_service.dart ← `record` package implementation
 │   ├── audio_player_service.dart   ← `just_audio` implementation
-│   ├── audio_chunker.dart          ← Splits long audio for Whisper's file size limit
+│   ├── audio_chunker.dart          ← Splits long audio for the transcription duration limit
 │   └── audio.dart                  ← Barrel export
 ├── llm/
 │   ├── azure_openai_service.dart   ← Azure OpenAI GPT REST client
@@ -138,7 +121,7 @@ lib/data/
 │   ├── prompt_templates.dart       ← Prompt construction for each RewriteMode
 │   └── llm.dart                    ← Barrel export
 └── services/
-    ├── azure_transcription_service.dart ← Azure Whisper multipart upload
+    ├── azure_transcription_service.dart ← Azure OpenAI transcription multipart upload
     ├── semantic_segmenter_impl.dart     ← Splits raw transcription into blocks
     └── telegram_service.dart            ← Telegram Bot API client (static methods)
 ```
@@ -219,7 +202,7 @@ settingsProvider ──watch──► transcriptionServiceProvider ──creates
 | `shared_preferences` | `^2.2.3` | Primary local persistence (all data as JSON strings) |
 | `record` | `^6.2.0` | Audio capture — implements `AudioRecorderService` |
 | `just_audio` | `^0.10.5` | Audio playback — implements `AudioPlayerService` |
-| `dio` | `^5.7.0` | HTTP client for Azure Whisper, LLM APIs, Telegram |
+| `dio` | `^5.7.0` | HTTP client for Azure transcription, LLM APIs, Telegram |
 | `http` | `^1.6.0` | HTTP client used by `BetterStackLogger` |
 | `path_provider` | `^2.1.5` | Platform-appropriate file system paths |
 | `wakelock_plus` | `^1.2.8` | Keeps screen on during active recording |

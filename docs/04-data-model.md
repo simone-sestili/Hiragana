@@ -68,10 +68,10 @@ The root container for a single recording event. All fields after creation are i
 | `title` | `String` | Auto-generated from first block text or date; editable |
 | `status` | `SessionStatus` | See status lifecycle below |
 | `audioFilePath` | `String?` | Absolute path to the `.m4a` recording file |
-| `rawTranscription` | `String?` | Raw output from Azure Whisper; never modified |
+| `rawTranscription` | `String?` | Raw output from Azure OpenAI transcription; never modified |
 | `blocks` | `List<SemanticBlock>` | Semantic segments; appended/updated but not reordered |
 | `recordingDuration` | `Duration?` | Computed from audio file or measured during recording |
-| `languageCode` | `String?` | BCP-47 language tag used for Whisper (e.g. `'it'`) |
+| `languageCode` | `String?` | BCP-47 language tag used for transcription (e.g. `'it'`) |
 | `createdAt` | `DateTime` | UTC, set at creation |
 | `updatedAt` | `DateTime` | UTC, updated on any mutation |
 | `totalTokensUsed` | `int` | Sum of all `BlockVersion.totalTokens` in this session |
@@ -95,7 +95,7 @@ created ──► recording ──► paused ──► recording
 | `created` | Session created, recording not started |
 | `recording` | Microphone active, file being written |
 | `paused` | Recording paused by user |
-| `transcribing` | Audio file sent to Whisper; awaiting response |
+| `transcribing` | Audio file sent for transcription; awaiting response |
 | `processing` | Raw transcription available; LLM rewriting blocks |
 | `completed` | All blocks have at least one processed version |
 | `failed` | Terminal error in transcription or processing |
@@ -274,7 +274,7 @@ export. See [`local_storage_service.dart`](../lib/data/storage/local_storage_ser
    → session.audioFilePath set to the finalized file path
    → status changed to: transcribing
 
-3. Transcription call to Azure Whisper
+3. Transcription call to Azure OpenAI
    → If audio > chunk size limit: AudioChunker splits file into chunks; each chunk transcribed separately
    → Results concatenated into rawTranscription
    → status changed to: processing (or completed if rawTranscription is empty)

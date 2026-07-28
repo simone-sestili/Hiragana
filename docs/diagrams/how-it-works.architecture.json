@@ -1,0 +1,216 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "How Hiragana Works",
+    "subtitle": "From spoken audio to a stored transcript, then to versioned, structured notes",
+    "quality_profile": "showcase"
+  },
+  "components": [
+    {
+      "id": "record",
+      "type": "frontend",
+      "label": "Record",
+      "sublabel": "or import audio",
+      "pos": [
+        60,
+        70
+      ],
+      "size": [
+        170,
+        86
+      ],
+      "tag": ".m4a"
+    },
+    {
+      "id": "transcribe",
+      "type": "external",
+      "label": "Transcribe",
+      "sublabel": "Azure OpenAI gpt-4o",
+      "pos": [
+        360,
+        70
+      ],
+      "size": [
+        170,
+        86
+      ]
+    },
+    {
+      "id": "raw",
+      "type": "database",
+      "label": "Raw Transcript",
+      "sublabel": "stored, never modified",
+      "pos": [
+        660,
+        70
+      ],
+      "size": [
+        170,
+        86
+      ]
+    },
+    {
+      "id": "export",
+      "type": "external",
+      "label": "Export",
+      "sublabel": "raw transcript only",
+      "pos": [
+        960,
+        70
+      ],
+      "size": [
+        170,
+        86
+      ]
+    },
+    {
+      "id": "blocks",
+      "type": "backend",
+      "label": "Semantic Blocks",
+      "sublabel": "split from the transcript",
+      "pos": [
+        660,
+        300
+      ],
+      "size": [
+        170,
+        86
+      ],
+      "tag": "on device"
+    },
+    {
+      "id": "rewrite",
+      "type": "external",
+      "label": "Rewrite Block",
+      "sublabel": "Azure OpenAI or Gemini",
+      "pos": [
+        960,
+        300
+      ],
+      "size": [
+        170,
+        86
+      ]
+    },
+    {
+      "id": "note",
+      "type": "database",
+      "label": "Versioned Note",
+      "sublabel": "every rewrite kept",
+      "pos": [
+        1260,
+        300
+      ],
+      "size": [
+        170,
+        86
+      ],
+      "tag": "append-only"
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Recording and transcript",
+      "wraps": [
+        "record",
+        "transcribe",
+        "raw",
+        "export"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "Block editing",
+      "wraps": [
+        "blocks",
+        "rewrite",
+        "note"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "audio-upload",
+      "from": "record",
+      "to": "transcribe",
+      "label": "audio upload",
+      "variant": "emphasis"
+    },
+    {
+      "id": "transcript",
+      "from": "transcribe",
+      "to": "raw",
+      "label": "transcript",
+      "variant": "emphasis"
+    },
+    {
+      "id": "share-raw",
+      "from": "raw",
+      "to": "export",
+      "label": "copy or Telegram"
+    },
+    {
+      "id": "source-text",
+      "from": "raw",
+      "to": "blocks",
+      "label": "source text",
+      "variant": "emphasis",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "labelDy": 55
+    },
+    {
+      "id": "one-block",
+      "from": "blocks",
+      "to": "rewrite",
+      "label": "one block"
+    },
+    {
+      "id": "new-version",
+      "from": "rewrite",
+      "to": "note",
+      "label": "new version",
+      "variant": "emphasis"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Speak First",
+      "items": [
+        "Capture the idea before editing interrupts it",
+        "Long recordings are split on device before upload",
+        "Pause, resume, cancel, or import an existing file"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "The Transcript Is The Source",
+      "items": [
+        "Azure OpenAI returns one raw transcript per recording",
+        "Semantic blocks are split from that stored transcript",
+        "Sentence boundaries and timestamp pauses decide the splits"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "Reversible And Yours",
+      "items": [
+        "The raw transcript is stored and never modified",
+        "Each block is rewritten alone, and every rewrite appends a version",
+        "No Hiragana backend: requests go device to provider"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Where It Stops Today",
+      "items": [
+        "Export sends the raw transcript only",
+        "Exporting rewritten blocks is not implemented yet",
+        "Refined notes stay inside the app"
+      ]
+    }
+  ]
+}

@@ -34,7 +34,7 @@ idle ──► recording ──► paused ──► recording ──► [finaliz
 
 ---
 
-## 2. Audio transcription (Azure Whisper)
+## 2. Audio transcription (Azure OpenAI)
 
 **Entry point:** [`lib/data/services/azure_transcription_service.dart`](../lib/data/services/azure_transcription_service.dart) — `AzureTranscriptionService`  
 **HTTP client:** `dio`  
@@ -42,14 +42,14 @@ idle ──► recording ──► paused ──► recording ──► [finaliz
 
 ### What it does
 
-Sends the recorded `.m4a` file to Azure OpenAI's Whisper endpoint and returns the raw transcription text.
+Sends the recorded `.m4a` file to Azure OpenAI's audio transcription endpoint and returns the raw transcription text.
 
 ### Behavior details
 
 - **API format:** Multipart form POST to `{azureEndpoint}/openai/deployments/{azureDeploymentName}/audio/transcriptions?api-version={azureApiVersion}`
-- **Request fields:** `file` (audio binary), `model: "whisper-1"`, `language` (BCP-47 code from `AppSettings.languageCode`, default `"it"`)
+- **Request fields:** `file` (audio binary), `model` (the configured Azure deployment name, e.g. `gpt-4o-transcribe`), `language` (BCP-47 code from `AppSettings.languageCode`, default `"it"`)
 - **Authentication:** `api-key: {azureApiKey}` HTTP header
-- **Chunking:** For audio files that exceed Whisper's file size limit, `AudioChunker` splits the file into overlapping segments. Each segment is transcribed separately and the results are concatenated. See [`lib/data/audio/audio_chunker.dart`](../lib/data/audio/audio_chunker.dart).
+- **Chunking:** For recordings that exceed the transcription duration limit (roughly ten minutes), `AudioChunker` splits the file into overlapping segments. Each segment is transcribed separately and the results are concatenated. See [`lib/data/audio/audio_chunker.dart`](../lib/data/audio/audio_chunker.dart).
 - **Validation:** The service checks for non-empty `azureApiKey`, `azureEndpoint`, and `azureDeploymentName` before making any request and returns a typed `Failure` if any are missing.
 - **Error handling:** All HTTP errors return a `Failure<TranscriptionError>`. The session status is set to `failed` and `errorMessage` is populated.
 
