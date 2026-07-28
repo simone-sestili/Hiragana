@@ -14,42 +14,42 @@ class AudioRecorderServiceImpl implements AudioRecorderService {
   final AudioRecorder _recorder = AudioRecorder();
   final _stateController = StreamController<LiveRecordingState>.broadcast();
   final _amplitudeController = StreamController<double>.broadcast();
-  
+
   LiveRecordingState _currentState = const LiveRecordingState(
     state: RecordingState.idle,
     hasPermission: false,
   );
-  
+
   Timer? _durationTimer;
   Timer? _amplitudeTimer;
   String? _currentRecordingPath;
   DateTime? _recordingStartTime;
   DateTime? _pauseStartTime;
   Duration _pausedDuration = Duration.zero;
-  
+
   @override
   LiveRecordingState get currentState => _currentState;
-  
+
   @override
   Stream<LiveRecordingState> get stateStream => _stateController.stream;
-  
+
   @override
   Stream<double> get amplitudeStream => _amplitudeController.stream;
-  
+
   @override
   Duration get currentDuration => _currentState.currentDuration;
-  
+
   @override
   bool get isRecording => _currentState.isRecording;
-  
+
   @override
   bool get isPaused => _currentState.isPaused;
-  
+
   void _updateState(LiveRecordingState newState) {
     _currentState = newState;
     _stateController.add(newState);
   }
-  
+
   @override
   Future<Result<bool, AudioError>> requestPermission() async {
     try {
@@ -60,7 +60,7 @@ class AudioRecorderServiceImpl implements AudioRecorderService {
       return Failure(AudioError.permissionDenied());
     }
   }
-  
+
   @override
   Future<Result<void, AudioError>> startRecording({
     String? outputPath,
@@ -73,7 +73,7 @@ class AudioRecorderServiceImpl implements AudioRecorderService {
       if (!hasPermission) {
         return Failure(AudioError.permissionDenied());
       }
-      
+
       // Generate output path if not provided
       if (outputPath == null) {
         final directory = await getApplicationDocumentsDirectory();
@@ -85,11 +85,11 @@ class AudioRecorderServiceImpl implements AudioRecorderService {
         final id = const Uuid().v4();
         outputPath = '${recordingsDir.path}/$id.m4a';
       }
-      
+
       _currentRecordingPath = outputPath;
       _recordingStartTime = DateTime.now();
       _pausedDuration = Duration.zero;
-      
+
       // Configure and start recording
       await _recorder.start(
         const RecordConfig(
@@ -100,50 +100,60 @@ class AudioRecorderServiceImpl implements AudioRecorderService {
         ),
         path: outputPath,
       );
-      
-      _updateState(_currentState.copyWith(
-        state: RecordingState.recording,
-        hasPermission: true,
-        currentDuration: Duration.zero,
-        currentAmplitude: 0,
-        recentAmplitudes: [],
-      ));
-      
+
+      _updateState(
+        _currentState.copyWith(
+          state: RecordingState.recording,
+          hasPermission: true,
+          currentDuration: Duration.zero,
+          currentAmplitude: 0,
+          recentAmplitudes: [],
+        ),
+      );
+
       // Start duration timer
       _durationTimer = Timer.periodic(const Duration(milliseconds: 100), (_) {
         if (_currentState.isRecording && _recordingStartTime != null) {
-          final elapsed = DateTime.now().difference(_recordingStartTime!) - _pausedDuration;
+          final elapsed =
+              DateTime.now().difference(_recordingStartTime!) - _pausedDuration;
           _updateState(_currentState.copyWith(currentDuration: elapsed));
         }
       });
-      
+
       // Start amplitude monitoring
-      _amplitudeTimer = Timer.periodic(const Duration(milliseconds: 50), (_) async {
+      _amplitudeTimer = Timer.periodic(const Duration(milliseconds: 50), (
+        _,
+      ) async {
         if (_currentState.isRecording) {
           try {
             final amplitude = await _recorder.getAmplitude();
             final normalized = _normalizeAmplitude(amplitude.current);
-            
-            final recentAmplitudes = [..._currentState.recentAmplitudes, normalized];
+
+            final recentAmplitudes = [
+              ..._currentState.recentAmplitudes,
+              normalized,
+            ];
             if (recentAmplitudes.length > 50) {
               recentAmplitudes.removeAt(0);
             }
-            
-            _updateState(_currentState.copyWith(
-              currentAmplitude: normalized,
-              recentAmplitudes: recentAmplitudes,
-            ));
+
+            _updateState(
+              _currentState.copyWith(
+                currentAmplitude: normalized,
+                recentAmplitudes: recentAmplitudes,
+              ),
+            );
             _amplitudeController.add(normalized);
           } catch (_) {}
         }
       });
-      
+
       return const Success(null);
     } catch (e) {
       return Failure(AudioError.recordingFailed(details: e.toString()));
     }
   }
-  
+
   double _normalizeAmplitude(double amplitude) {
     // Amplitude comes as negative dB, normalize to 0-1
     // -160 dB = silence, 0 dB = max
@@ -151,65 +161,70 @@ class AudioRecorderServiceImpl implements AudioRecorderService {
     final normalized = (amplitude + 60) / 60;
     return normalized.clamp(0.0, 1.0);
   }
-  
+
   @override
   Future<Result<void, AudioError>> pauseRecording() async {
     try {
       if (!_currentState.isRecording) {
-        return const Failure(AudioError(message: 'No recording in progress', code: 'NOT_RECORDING'));
+        return const Failure(
+          AudioError(
+            message: 'No recording in progress',
+            code: 'NOT_RECORDING',
+          ),
+        );
       }
-      
+
       await _recorder.pause();
       _pauseStartTime = DateTime.now();
-      
-      _updateState(_currentState.copyWith(
-        state: RecordingState.paused,
-      ));
-      
+
+      _updateState(_currentState.copyWith(state: RecordingState.paused));
+
       return const Success(null);
     } catch (e) {
       return Failure(AudioError.recordingFailed(details: e.toString()));
     }
   }
-  
+
   @override
   Future<Result<void, AudioError>> resumeRecording() async {
     try {
       if (!_currentState.isPaused) {
-        return const Failure(AudioError(message: 'Recording is not paused', code: 'NOT_PAUSED'));
+        return const Failure(
+          AudioError(message: 'Recording is not paused', code: 'NOT_PAUSED'),
+        );
       }
-      
+
       await _recorder.resume();
       if (_pauseStartTime != null) {
         _pausedDuration += DateTime.now().difference(_pauseStartTime!);
         _pauseStartTime = null;
       }
-      
-      _updateState(_currentState.copyWith(
-        state: RecordingState.recording,
-      ));
-      
+
+      _updateState(_currentState.copyWith(state: RecordingState.recording));
+
       return const Success(null);
     } catch (e) {
       return Failure(AudioError.recordingFailed(details: e.toString()));
     }
   }
-  
+
   @override
   Future<Result<AudioRecording, AudioError>> stopRecording() async {
     try {
       _durationTimer?.cancel();
       _amplitudeTimer?.cancel();
-      
+
       final path = await _recorder.stop();
-      
+
       if (path == null || _currentRecordingPath == null) {
-        return const Failure(AudioError(message: 'No recording file found', code: 'NO_FILE'));
+        return const Failure(
+          AudioError(message: 'No recording file found', code: 'NO_FILE'),
+        );
       }
-      
+
       final file = File(_currentRecordingPath!);
       final fileSize = await file.length();
-      
+
       final recording = AudioRecording(
         id: const Uuid().v4(),
         filePath: _currentRecordingPath!,
@@ -222,31 +237,33 @@ class AudioRecorderServiceImpl implements AudioRecorderService {
         createdAt: DateTime.now(),
         waveformData: _currentState.recentAmplitudes,
       );
-      
-      _updateState(const LiveRecordingState(
-        state: RecordingState.idle,
-        hasPermission: true,
-      ));
-      
+
+      _updateState(
+        const LiveRecordingState(
+          state: RecordingState.idle,
+          hasPermission: true,
+        ),
+      );
+
       _currentRecordingPath = null;
       _recordingStartTime = null;
       _pauseStartTime = null;
       _pausedDuration = Duration.zero;
-      
+
       return Success(recording);
     } catch (e) {
       return Failure(AudioError.recordingFailed(details: e.toString()));
     }
   }
-  
+
   @override
   Future<Result<void, AudioError>> cancelRecording() async {
     try {
       _durationTimer?.cancel();
       _amplitudeTimer?.cancel();
-      
+
       await _recorder.stop();
-      
+
       // Delete the file if it exists
       if (_currentRecordingPath != null) {
         final file = File(_currentRecordingPath!);
@@ -254,23 +271,25 @@ class AudioRecorderServiceImpl implements AudioRecorderService {
           await file.delete();
         }
       }
-      
-      _updateState(const LiveRecordingState(
-        state: RecordingState.idle,
-        hasPermission: true,
-      ));
-      
+
+      _updateState(
+        const LiveRecordingState(
+          state: RecordingState.idle,
+          hasPermission: true,
+        ),
+      );
+
       _currentRecordingPath = null;
       _recordingStartTime = null;
       _pauseStartTime = null;
       _pausedDuration = Duration.zero;
-      
+
       return const Success(null);
     } catch (e) {
       return Failure(AudioError.recordingFailed(details: e.toString()));
     }
   }
-  
+
   @override
   void dispose() {
     _durationTimer?.cancel();

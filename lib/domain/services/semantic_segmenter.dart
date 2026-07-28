@@ -1,10 +1,10 @@
 /// Service for segmenting transcriptions into semantic blocks.
-/// 
+///
 /// This is the core differentiator of Hiragana - intelligently
 /// breaking down raw transcription into coherent thought units.
 abstract class SemanticSegmenter {
   /// Segments a transcription into semantic blocks.
-  /// 
+  ///
   /// Uses a combination of:
   /// - Punctuation analysis
   /// - Sentence boundaries
@@ -16,7 +16,7 @@ abstract class SemanticSegmenter {
     int? targetBlockSize,
     double? pauseThresholdSeconds,
   });
-  
+
   /// Re-segments blocks (e.g., after user splits or merges)
   Future<List<SemanticBlockSegment>> resegment(
     List<String> texts, {
@@ -28,16 +28,16 @@ abstract class SemanticSegmenter {
 class SemanticBlockSegment {
   /// The text content
   final String text;
-  
+
   /// Start time in audio (if available)
   final Duration? startTime;
-  
+
   /// End time in audio (if available)
   final Duration? endTime;
-  
+
   /// Confidence score
   final double? confidence;
-  
+
   const SemanticBlockSegment({
     required this.text,
     this.startTime,
@@ -51,7 +51,7 @@ class TranscriptionTimestamp {
   final String word;
   final Duration startTime;
   final Duration endTime;
-  
+
   const TranscriptionTimestamp({
     required this.word,
     required this.startTime,

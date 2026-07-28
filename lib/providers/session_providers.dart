@@ -12,14 +12,14 @@ import 'settings_provider.dart';
 /// Recording state for the home screen
 class RecordingNotifier extends Notifier<LiveRecordingState> {
   @override
-    LiveRecordingState build() {
-      _init();
-      return const LiveRecordingState(
-        state: RecordingState.idle,
-        hasPermission: false,
-      );
-    }
-  
+  LiveRecordingState build() {
+    _init();
+    return const LiveRecordingState(
+      state: RecordingState.idle,
+      hasPermission: false,
+    );
+  }
+
   void _init() {
     final recorder = ref.read(audioRecorderProvider);
     recorder.stateStream.listen((newState) {
@@ -29,7 +29,7 @@ class RecordingNotifier extends Notifier<LiveRecordingState> {
       }
     });
   }
-  
+
   Future<bool> requestPermission() async {
     final recorder = ref.read(audioRecorderProvider);
     final result = await recorder.requestPermission();
@@ -38,11 +38,11 @@ class RecordingNotifier extends Notifier<LiveRecordingState> {
       onFailure: (_) => false,
     );
   }
-  
+
   Future<void> startRecording() async {
     final recorder = ref.read(audioRecorderProvider);
     final settings = ref.read(settingsProvider);
-    
+
     // Generate output path with datetime format
     String outputPath;
     if (settings.storagePath != null && settings.storagePath!.isNotEmpty) {
@@ -52,7 +52,8 @@ class RecordingNotifier extends Notifier<LiveRecordingState> {
         await recordingsDir.create(recursive: true);
       }
       final timestamp = DateTime.now();
-      final filename = '${timestamp.year}${timestamp.month.toString().padLeft(2, '0')}${timestamp.day.toString().padLeft(2, '0')}_${timestamp.hour.toString().padLeft(2, '0')}${timestamp.minute.toString().padLeft(2, '0')}${timestamp.second.toString().padLeft(2, '0')}.m4a';
+      final filename =
+          '${timestamp.year}${timestamp.month.toString().padLeft(2, '0')}${timestamp.day.toString().padLeft(2, '0')}_${timestamp.hour.toString().padLeft(2, '0')}${timestamp.minute.toString().padLeft(2, '0')}${timestamp.second.toString().padLeft(2, '0')}.m4a';
       outputPath = '${recordingsDir.path}/$filename';
     } else {
       // Use default path
@@ -62,57 +63,45 @@ class RecordingNotifier extends Notifier<LiveRecordingState> {
       } else {
         directory = await getApplicationDocumentsDirectory();
       }
-      
+
       if (directory == null) {
         // Fallback - let the recorder use its default
         await recorder.startRecording();
         return;
       }
-      
-      // Create default path
-      String basePath;
-      if (Platform.isAndroid) {
-        final pathSegments = directory.path.split('/');
-        final storageIndex = pathSegments.indexWhere((s) => s == 'storage');
-        if (storageIndex != -1 && pathSegments.length > storageIndex + 2) {
-          final baseDir = pathSegments.sublist(0, storageIndex + 3).join('/');
-          basePath = '$baseDir/Recordings/Hiragana';
-        } else {
-          basePath = '${directory.path}/Recordings/Hiragana';
-        }
-      } else {
-        basePath = '${directory.path}/Recordings/Hiragana';
-      }
-      
+
+      final basePath = '${directory.path}/Hiragana';
+
       final recordingsDir = Directory('$basePath/recordings');
       if (!await recordingsDir.exists()) {
         await recordingsDir.create(recursive: true);
       }
-      
+
       final timestamp = DateTime.now();
-      final filename = '${timestamp.year}${timestamp.month.toString().padLeft(2, '0')}${timestamp.day.toString().padLeft(2, '0')}_${timestamp.hour.toString().padLeft(2, '0')}${timestamp.minute.toString().padLeft(2, '0')}${timestamp.second.toString().padLeft(2, '0')}.m4a';
+      final filename =
+          '${timestamp.year}${timestamp.month.toString().padLeft(2, '0')}${timestamp.day.toString().padLeft(2, '0')}_${timestamp.hour.toString().padLeft(2, '0')}${timestamp.minute.toString().padLeft(2, '0')}${timestamp.second.toString().padLeft(2, '0')}.m4a';
       outputPath = '${recordingsDir.path}/$filename';
     }
-    
+
     await recorder.startRecording(outputPath: outputPath);
   }
-  
+
   Future<void> pauseRecording() async {
     final recorder = ref.read(audioRecorderProvider);
     await recorder.pauseRecording();
   }
-  
+
   Future<void> resumeRecording() async {
     final recorder = ref.read(audioRecorderProvider);
     await recorder.resumeRecording();
   }
-  
+
   Future<AudioRecording?> stopRecording() async {
     final recorder = ref.read(audioRecorderProvider);
     final result = await recorder.stopRecording();
     return result.valueOrNull;
   }
-  
+
   Future<void> cancelRecording() async {
     final recorder = ref.read(audioRecorderProvider);
     await recorder.cancelRecording();
@@ -135,33 +124,36 @@ class RecordingNotifier extends Notifier<LiveRecordingState> {
 }
 
 /// Recording state provider
-final recordingProvider = NotifierProvider<RecordingNotifier, LiveRecordingState>(RecordingNotifier.new);
+final recordingProvider =
+    NotifierProvider<RecordingNotifier, LiveRecordingState>(
+      RecordingNotifier.new,
+    );
 
 /// Current session being edited/viewed
 class CurrentSessionNotifier extends Notifier<TranscriptionSession?> {
   @override
   TranscriptionSession? build() => null;
-  
+
   void setSession(TranscriptionSession? session) {
     state = session;
   }
-  
+
   void updateSession(TranscriptionSession session) {
     if (state?.id == session.id) {
       state = session;
     }
   }
-  
+
   void updateBlock(SemanticBlock block) {
     if (state != null) {
       state = state!.updateBlock(block);
     }
   }
-  
+
   void clearSession() {
     state = null;
   }
-  
+
   /// Creates a new session from a recording
   TranscriptionSession createSessionFromRecording(
     AudioRecording recording, {
@@ -183,16 +175,23 @@ class CurrentSessionNotifier extends Notifier<TranscriptionSession?> {
     state = session;
     return session;
   }
-  
+
   String _generateTitle(DateTime date) {
     final hour = date.hour;
-    final timeOfDay = hour < 12 ? 'Morning' : hour < 17 ? 'Afternoon' : 'Evening';
+    final timeOfDay = hour < 12
+        ? 'Morning'
+        : hour < 17
+        ? 'Afternoon'
+        : 'Evening';
     return '$timeOfDay Thought - ${date.month}/${date.day}';
   }
 }
 
 /// Current session provider
-final currentSessionProvider = NotifierProvider<CurrentSessionNotifier, TranscriptionSession?>(CurrentSessionNotifier.new);
+final currentSessionProvider =
+    NotifierProvider<CurrentSessionNotifier, TranscriptionSession?>(
+      CurrentSessionNotifier.new,
+    );
 
 /// Sessions list state
 class SessionsListNotifier extends Notifier<List<TranscriptionSession>> {
@@ -207,33 +206,33 @@ class SessionsListNotifier extends Notifier<List<TranscriptionSession>> {
     _storage = _storageOverride ?? ref.read(localStorageProvider);
     return _initialSessions ?? [];
   }
-  
+
   void setSessions(List<TranscriptionSession> sessions) {
     state = sessions;
   }
-  
+
   void addSession(TranscriptionSession session) {
     state = [session, ...state];
     _storage.saveSession(session);
   }
-  
+
   void updateSession(TranscriptionSession session) {
     state = state.map((s) => s.id == session.id ? session : s).toList();
     _storage.saveSession(session);
   }
-  
+
   void removeSession(String id) {
     state = state.where((s) => s.id != id).toList();
     _storage.deleteSession(id);
   }
-  
+
   void removeSessions(List<String> ids) {
     state = state.where((s) => !ids.contains(s.id)).toList();
     for (final id in ids) {
       _storage.deleteSession(id);
     }
   }
-  
+
   void toggleFavorite(String id) {
     state = state.map((s) {
       if (s.id == id) {
@@ -247,7 +246,10 @@ class SessionsListNotifier extends Notifier<List<TranscriptionSession>> {
 }
 
 /// Sessions list provider
-final sessionsListProvider = NotifierProvider<SessionsListNotifier, List<TranscriptionSession>>(SessionsListNotifier.new);
+final sessionsListProvider =
+    NotifierProvider<SessionsListNotifier, List<TranscriptionSession>>(
+      SessionsListNotifier.new,
+    );
 
 /// Recent sessions (last 5)
 final recentSessionsProvider = Provider<List<TranscriptionSession>>((ref) {

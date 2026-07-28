@@ -7,22 +7,22 @@ import '../../core/utils/app_error.dart';
 /// Implementation of AudioPlayerService using just_audio.
 class AudioPlayerServiceImpl implements AudioPlayerService {
   final AudioPlayer _player = AudioPlayer();
-  
+
   @override
   Duration get currentPosition => _player.position;
-  
+
   @override
   Duration get totalDuration => _player.duration ?? Duration.zero;
-  
+
   @override
   bool get isPlaying => _player.playing;
-  
+
   @override
   Stream<Duration> get positionStream => _player.positionStream;
-  
+
   @override
   Stream<bool> get playingStream => _player.playingStream;
-  
+
   @override
   Future<Result<void, AudioError>> load(String filePath) async {
     try {
@@ -32,7 +32,7 @@ class AudioPlayerServiceImpl implements AudioPlayerService {
       return Failure(AudioError.playbackFailed(details: e.toString()));
     }
   }
-  
+
   @override
   Future<Result<void, AudioError>> play() async {
     try {
@@ -42,7 +42,7 @@ class AudioPlayerServiceImpl implements AudioPlayerService {
       return Failure(AudioError.playbackFailed(details: e.toString()));
     }
   }
-  
+
   @override
   Future<Result<void, AudioError>> pause() async {
     try {
@@ -52,7 +52,7 @@ class AudioPlayerServiceImpl implements AudioPlayerService {
       return Failure(AudioError.playbackFailed(details: e.toString()));
     }
   }
-  
+
   @override
   Future<Result<void, AudioError>> stop() async {
     try {
@@ -62,7 +62,7 @@ class AudioPlayerServiceImpl implements AudioPlayerService {
       return Failure(AudioError.playbackFailed(details: e.toString()));
     }
   }
-  
+
   @override
   Future<Result<void, AudioError>> seek(Duration position) async {
     try {
@@ -72,7 +72,7 @@ class AudioPlayerServiceImpl implements AudioPlayerService {
       return Failure(AudioError.playbackFailed(details: e.toString()));
     }
   }
-  
+
   @override
   Future<Result<void, AudioError>> setSpeed(double speed) async {
     try {
@@ -82,7 +82,7 @@ class AudioPlayerServiceImpl implements AudioPlayerService {
       return Failure(AudioError.playbackFailed(details: e.toString()));
     }
   }
-  
+
   @override
   void dispose() {
     _player.dispose();

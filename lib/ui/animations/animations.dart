@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'dart:math' as math;
 
 /// Breathing animation for the idle microphone button.
-/// 
+///
 /// Creates a calm, subtle pulsing effect that draws attention
 /// without being distracting.
 class BreathingAnimation extends StatefulWidget {
@@ -11,7 +11,7 @@ class BreathingAnimation extends StatefulWidget {
   final double minScale;
   final double maxScale;
   final bool isActive;
-  
+
   const BreathingAnimation({
     super.key,
     required this.child,
@@ -20,7 +20,7 @@ class BreathingAnimation extends StatefulWidget {
     this.maxScale = 1.0,
     this.isActive = true,
   });
-  
+
   @override
   State<BreathingAnimation> createState() => _BreathingAnimationState();
 }
@@ -29,28 +29,22 @@ class _BreathingAnimationState extends State<BreathingAnimation>
     with SingleTickerProviderStateMixin {
   late AnimationController _controller;
   late Animation<double> _scaleAnimation;
-  
+
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: widget.duration,
-    );
-    
+    _controller = AnimationController(vsync: this, duration: widget.duration);
+
     _scaleAnimation = Tween<double>(
       begin: widget.minScale,
       end: widget.maxScale,
-    ).animate(CurvedAnimation(
-      parent: _controller,
-      curve: Curves.easeInOut,
-    ));
-    
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
+
     if (widget.isActive) {
       _controller.repeat(reverse: true);
     }
   }
-  
+
   @override
   void didUpdateWidget(BreathingAnimation oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -63,22 +57,19 @@ class _BreathingAnimationState extends State<BreathingAnimation>
       }
     }
   }
-  
+
   @override
   void dispose() {
     _controller.dispose();
     super.dispose();
   }
-  
+
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: _scaleAnimation,
       builder: (context, child) {
-        return Transform.scale(
-          scale: _scaleAnimation.value,
-          child: child,
-        );
+        return Transform.scale(scale: _scaleAnimation.value, child: child);
       },
       child: widget.child,
     );
@@ -92,7 +83,7 @@ class PulseRingAnimation extends StatefulWidget {
   final int ringCount;
   final Duration duration;
   final bool isActive;
-  
+
   const PulseRingAnimation({
     super.key,
     required this.size,
@@ -101,7 +92,7 @@ class PulseRingAnimation extends StatefulWidget {
     this.duration = const Duration(milliseconds: 5000),
     this.isActive = true,
   });
-  
+
   @override
   State<PulseRingAnimation> createState() => _PulseRingAnimationState();
 }
@@ -109,20 +100,17 @@ class PulseRingAnimation extends StatefulWidget {
 class _PulseRingAnimationState extends State<PulseRingAnimation>
     with SingleTickerProviderStateMixin {
   late AnimationController _controller;
-  
+
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: widget.duration,
-    );
-    
+    _controller = AnimationController(vsync: this, duration: widget.duration);
+
     if (widget.isActive) {
       _controller.repeat();
     }
   }
-  
+
   @override
   void didUpdateWidget(PulseRingAnimation oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -135,13 +123,13 @@ class _PulseRingAnimationState extends State<PulseRingAnimation>
       }
     }
   }
-  
+
   @override
   void dispose() {
     _controller.dispose();
     super.dispose();
   }
-  
+
   @override
   Widget build(BuildContext context) {
     return SizedBox(
@@ -167,32 +155,32 @@ class _PulseRingPainter extends CustomPainter {
   final double progress;
   final Color color;
   final int ringCount;
-  
+
   _PulseRingPainter({
     required this.progress,
     required this.color,
     required this.ringCount,
   });
-  
+
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
     final maxRadius = size.width / 2;
-    
+
     for (var i = 0; i < ringCount; i++) {
       final ringProgress = (progress + i / ringCount) % 1.0;
       final radius = maxRadius * ringProgress;
       final opacity = (1.0 - ringProgress).clamp(0.0, 1.0);
-      
+
       final paint = Paint()
         ..color = color.withValues(alpha: opacity * 0.5)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2;
-      
+
       canvas.drawCircle(center, radius, paint);
     }
   }
-  
+
   @override
   bool shouldRepaint(_PulseRingPainter oldDelegate) {
     return oldDelegate.progress != progress;
@@ -208,7 +196,7 @@ class WaveformAnimation extends StatelessWidget {
   final int barCount;
   final double barWidth;
   final double barSpacing;
-  
+
   const WaveformAnimation({
     super.key,
     required this.amplitudes,
@@ -219,7 +207,7 @@ class WaveformAnimation extends StatelessWidget {
     this.barWidth = 3,
     this.barSpacing = 2,
   });
-  
+
   @override
   Widget build(BuildContext context) {
     return SizedBox(
@@ -246,7 +234,7 @@ class _WaveformPainter extends CustomPainter {
   final int barCount;
   final double barWidth;
   final double barSpacing;
-  
+
   _WaveformPainter({
     required this.amplitudes,
     required this.color,
@@ -255,32 +243,34 @@ class _WaveformPainter extends CustomPainter {
     required this.barWidth,
     required this.barSpacing,
   });
-  
+
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
       ..color = color
       ..strokeCap = StrokeCap.round;
-    
-    final bgPaint = Paint()
-      ..color = backgroundColor;
-    
+
+    final bgPaint = Paint()..color = backgroundColor;
+
     final centerY = size.height / 2;
     final totalBarWidth = barWidth + barSpacing;
     final startX = (size.width - (barCount * totalBarWidth)) / 2;
-    
+
     for (var i = 0; i < barCount; i++) {
       final amplitudeIndex = amplitudes.isEmpty
           ? 0
-          : ((i / barCount) * amplitudes.length).floor().clamp(0, amplitudes.length - 1);
-      
+          : ((i / barCount) * amplitudes.length).floor().clamp(
+              0,
+              amplitudes.length - 1,
+            );
+
       final amplitude = amplitudes.isEmpty ? 0.1 : amplitudes[amplitudeIndex];
       final barHeight = math.max(4, amplitude * size.height * 0.8);
-      
+
       final x = startX + (i * totalBarWidth);
       final y1 = centerY - barHeight / 2;
       final y2 = centerY + barHeight / 2;
-      
+
       // Draw background bar
       if (backgroundColor != Colors.transparent) {
         canvas.drawLine(
@@ -289,7 +279,7 @@ class _WaveformPainter extends CustomPainter {
           bgPaint..strokeWidth = barWidth,
         );
       }
-      
+
       // Draw amplitude bar
       canvas.drawLine(
         Offset(x, y1),
@@ -298,7 +288,7 @@ class _WaveformPainter extends CustomPainter {
       );
     }
   }
-  
+
   @override
   bool shouldRepaint(_WaveformPainter oldDelegate) {
     return oldDelegate.amplitudes != amplitudes;
@@ -311,7 +301,7 @@ class ShimmerEffect extends StatefulWidget {
   final Color baseColor;
   final Color highlightColor;
   final Duration duration;
-  
+
   const ShimmerEffect({
     super.key,
     required this.child,
@@ -319,7 +309,7 @@ class ShimmerEffect extends StatefulWidget {
     required this.highlightColor,
     this.duration = const Duration(milliseconds: 1500),
   });
-  
+
   @override
   State<ShimmerEffect> createState() => _ShimmerEffectState();
 }
@@ -327,22 +317,20 @@ class ShimmerEffect extends StatefulWidget {
 class _ShimmerEffectState extends State<ShimmerEffect>
     with SingleTickerProviderStateMixin {
   late AnimationController _controller;
-  
+
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: widget.duration,
-    )..repeat();
+    _controller = AnimationController(vsync: this, duration: widget.duration)
+      ..repeat();
   }
-  
+
   @override
   void dispose() {
     _controller.dispose();
     super.dispose();
   }
-  
+
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
@@ -379,7 +367,7 @@ class StaggeredFadeIn extends StatelessWidget {
   final Duration delay;
   final Duration duration;
   final Widget child;
-  
+
   const StaggeredFadeIn({
     super.key,
     required this.index,
@@ -387,7 +375,7 @@ class StaggeredFadeIn extends StatelessWidget {
     this.duration = const Duration(milliseconds: 300),
     required this.child,
   });
-  
+
   @override
   Widget build(BuildContext context) {
     return TweenAnimationBuilder<double>(
@@ -414,7 +402,7 @@ class ScaleTapAnimation extends StatefulWidget {
   final VoidCallback? onTap;
   final double scaleDown;
   final Duration duration;
-  
+
   const ScaleTapAnimation({
     super.key,
     required this.child,
@@ -422,14 +410,14 @@ class ScaleTapAnimation extends StatefulWidget {
     this.scaleDown = 0.95,
     this.duration = const Duration(milliseconds: 100),
   });
-  
+
   @override
   State<ScaleTapAnimation> createState() => _ScaleTapAnimationState();
 }
 
 class _ScaleTapAnimationState extends State<ScaleTapAnimation> {
   bool _isPressed = false;
-  
+
   @override
   Widget build(BuildContext context) {
     return GestureDetector(

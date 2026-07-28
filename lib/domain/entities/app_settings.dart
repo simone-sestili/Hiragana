@@ -6,7 +6,7 @@ enum AppThemeMode {
   system('System'),
   dark('Dark'),
   light('Light');
-  
+
   final String displayName;
   const AppThemeMode(this.displayName);
 }
@@ -15,56 +15,56 @@ enum AppThemeMode {
 class AppSettings extends Equatable {
   /// Current theme mode
   final AppThemeMode themeMode;
-  
+
   /// Selected AI provider key
   final String selectedProvider;
-  
+
   /// Simplification strength (1-3)
   final SimplificationStrength simplificationStrength;
-  
+
   /// Preferred language code for transcription
   final String languageCode;
-  
+
   /// Whether onboarding has been completed
   final bool onboardingComplete;
-  
+
   /// Azure OpenAI API key
   final String? azureApiKey;
-  
+
   /// Azure OpenAI endpoint
   final String? azureEndpoint;
-  
+
   /// Azure deployment name
   final String? azureDeploymentName;
-  
+
   /// Azure OpenAI API version
   final String? azureApiVersion;
-  
+
   /// Google Gemini API key
   final String? geminiApiKey;
-  
+
   /// Storage path for recordings and transcripts
   final String? storagePath;
-  
+
   /// Auto-simplify after transcription
   final bool autoSimplify;
-  
+
   /// Show raw text by default in block editor
   final bool showRawTextByDefault;
-  
+
   /// Enable haptic feedback
   final bool hapticFeedbackEnabled;
-  
+
   /// Keep screen awake during recording
   final bool keepScreenAwake;
-  
+
   /// High quality audio recording
   final bool highQualityAudio;
 
   /// Telegram chat ID for sending transcriptions.
   /// The user must set this from the Settings screen.
   final String? telegramChatId;
-  
+
   const AppSettings({
     this.themeMode = AppThemeMode.dark,
     this.selectedProvider = 'azure',
@@ -84,25 +84,24 @@ class AppSettings extends Equatable {
     this.highQualityAudio = true,
     this.telegramChatId,
   });
-  
+
   /// Default settings factory
   factory AppSettings.defaults() => const AppSettings();
-  
+
   /// Whether Azure is properly configured
-  bool get isAzureConfigured => 
-      azureApiKey != null && 
+  bool get isAzureConfigured =>
+      azureApiKey != null &&
       azureApiKey!.isNotEmpty &&
       azureEndpoint != null &&
       azureEndpoint!.isNotEmpty;
-  
+
   /// Whether Gemini is properly configured
-  bool get isGeminiConfigured => 
-      geminiApiKey != null && 
-      geminiApiKey!.isNotEmpty;
-  
+  bool get isGeminiConfigured =>
+      geminiApiKey != null && geminiApiKey!.isNotEmpty;
+
   /// Whether any provider is configured
   bool get hasConfiguredProvider => isAzureConfigured || isGeminiConfigured;
-  
+
   /// JSON serialization
   Map<String, dynamic> toJson() => {
     'themeMode': themeMode.name,
@@ -123,7 +122,7 @@ class AppSettings extends Equatable {
     'highQualityAudio': highQualityAudio,
     'telegramChatId': telegramChatId,
   };
-  
+
   /// JSON deserialization
   factory AppSettings.fromJson(Map<String, dynamic> json) {
     return AppSettings(
@@ -152,7 +151,7 @@ class AppSettings extends Equatable {
       telegramChatId: json['telegramChatId'] as String?,
     );
   }
-  
+
   AppSettings copyWith({
     AppThemeMode? themeMode,
     String? selectedProvider,
@@ -175,7 +174,8 @@ class AppSettings extends Equatable {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
       selectedProvider: selectedProvider ?? this.selectedProvider,
-      simplificationStrength: simplificationStrength ?? this.simplificationStrength,
+      simplificationStrength:
+          simplificationStrength ?? this.simplificationStrength,
       languageCode: languageCode ?? this.languageCode,
       onboardingComplete: onboardingComplete ?? this.onboardingComplete,
       azureApiKey: azureApiKey ?? this.azureApiKey,
@@ -186,19 +186,32 @@ class AppSettings extends Equatable {
       storagePath: storagePath ?? this.storagePath,
       autoSimplify: autoSimplify ?? this.autoSimplify,
       showRawTextByDefault: showRawTextByDefault ?? this.showRawTextByDefault,
-      hapticFeedbackEnabled: hapticFeedbackEnabled ?? this.hapticFeedbackEnabled,
+      hapticFeedbackEnabled:
+          hapticFeedbackEnabled ?? this.hapticFeedbackEnabled,
       keepScreenAwake: keepScreenAwake ?? this.keepScreenAwake,
       highQualityAudio: highQualityAudio ?? this.highQualityAudio,
       telegramChatId: telegramChatId ?? this.telegramChatId,
     );
   }
-  
+
   @override
   List<Object?> get props => [
-    themeMode, selectedProvider, simplificationStrength, languageCode,
-    onboardingComplete, azureApiKey, azureEndpoint, azureDeploymentName,
-    azureApiVersion, geminiApiKey, storagePath, autoSimplify, showRawTextByDefault,
-    hapticFeedbackEnabled, keepScreenAwake, highQualityAudio,
+    themeMode,
+    selectedProvider,
+    simplificationStrength,
+    languageCode,
+    onboardingComplete,
+    azureApiKey,
+    azureEndpoint,
+    azureDeploymentName,
+    azureApiVersion,
+    geminiApiKey,
+    storagePath,
+    autoSimplify,
+    showRawTextByDefault,
+    hapticFeedbackEnabled,
+    keepScreenAwake,
+    highQualityAudio,
     telegramChatId,
   ];
 }

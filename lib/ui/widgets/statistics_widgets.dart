@@ -10,7 +10,7 @@ class StatCard extends StatelessWidget {
   final IconData icon;
   final Color? iconColor;
   final String? subtitle;
-  
+
   const StatCard({
     super.key,
     required this.value,
@@ -19,11 +19,11 @@ class StatCard extends StatelessWidget {
     this.iconColor,
     this.subtitle,
   });
-  
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -78,22 +78,22 @@ class MiniBarChart extends StatelessWidget {
   final List<double> data;
   final Color barColor;
   final double height;
-  
+
   const MiniBarChart({
     super.key,
     required this.data,
     this.barColor = AppColors.primaryLight,
     this.height = 60,
   });
-  
+
   @override
   Widget build(BuildContext context) {
     if (data.isEmpty) {
       return SizedBox(height: height);
     }
-    
+
     final maxValue = data.reduce((a, b) => a > b ? a : b);
-    
+
     return SizedBox(
       height: height,
       child: BarChart(
@@ -130,26 +130,22 @@ class MiniBarChart extends StatelessWidget {
 class ProviderPieChart extends StatelessWidget {
   final Map<String, double> data;
   final double size;
-  
-  const ProviderPieChart({
-    super.key,
-    required this.data,
-    this.size = 100,
-  });
-  
+
+  const ProviderPieChart({super.key, required this.data, this.size = 100});
+
   @override
   Widget build(BuildContext context) {
     if (data.isEmpty) {
       return SizedBox(width: size, height: size);
     }
-    
+
     final colors = [
       AppColors.primaryLight,
       AppColors.info,
       AppColors.success,
       AppColors.warning,
     ];
-    
+
     return SizedBox(
       width: size,
       height: size,
@@ -180,7 +176,7 @@ class TrendLineChart extends StatelessWidget {
   final Color lineColor;
   final double height;
   final bool showDots;
-  
+
   const TrendLineChart({
     super.key,
     required this.spots,
@@ -188,13 +184,13 @@ class TrendLineChart extends StatelessWidget {
     this.height = 100,
     this.showDots = false,
   });
-  
+
   @override
   Widget build(BuildContext context) {
     if (spots.isEmpty) {
       return SizedBox(height: height);
     }
-    
+
     return SizedBox(
       height: height,
       child: LineChart(

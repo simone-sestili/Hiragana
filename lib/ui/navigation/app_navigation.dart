@@ -5,35 +5,32 @@ import '../screens/screens.dart';
 /// App navigation shell with bottom navigation.
 class AppNavigation extends StatefulWidget {
   const AppNavigation({super.key});
-  
+
   @override
   State<AppNavigation> createState() => _AppNavigationState();
 }
 
 class _AppNavigationState extends State<AppNavigation> {
   int _currentIndex = 0;
-  
+
   final List<Widget> _screens = const [
     HomeScreen(),
     HistoryScreen(),
     StatisticsScreen(),
     SettingsScreen(),
   ];
-  
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    
+
     return Scaffold(
       extendBody: true,
-      body: IndexedStack(
-        index: _currentIndex,
-        children: _screens,
-      ),
+      body: IndexedStack(index: _currentIndex, children: _screens),
       bottomNavigationBar: _buildBottomNav(theme),
     );
   }
-  
+
   Widget _buildBottomNav(ThemeData theme) {
     return Container(
       margin: const EdgeInsets.fromLTRB(48, 0, 48, 56),
@@ -57,10 +54,26 @@ class _AppNavigationState extends State<AppNavigation> {
             children: List.generate(4, (index) {
               final isSelected = _currentIndex == index;
               final destinations = [
-                {'icon': Icons.mic_none_rounded, 'selectedIcon': Icons.mic_rounded, 'label': 'Record'},
-                {'icon': Icons.history_rounded, 'selectedIcon': Icons.history_rounded, 'label': 'History'},
-                {'icon': Icons.bar_chart_outlined, 'selectedIcon': Icons.bar_chart_rounded, 'label': 'Stats'},
-                {'icon': Icons.tune_rounded, 'selectedIcon': Icons.tune_rounded, 'label': 'Settings'},
+                {
+                  'icon': Icons.mic_none_rounded,
+                  'selectedIcon': Icons.mic_rounded,
+                  'label': 'Record',
+                },
+                {
+                  'icon': Icons.history_rounded,
+                  'selectedIcon': Icons.history_rounded,
+                  'label': 'History',
+                },
+                {
+                  'icon': Icons.bar_chart_outlined,
+                  'selectedIcon': Icons.bar_chart_rounded,
+                  'label': 'Stats',
+                },
+                {
+                  'icon': Icons.tune_rounded,
+                  'selectedIcon': Icons.tune_rounded,
+                  'label': 'Settings',
+                },
               ];
               return Flexible(
                 child: GestureDetector(
@@ -84,7 +97,9 @@ class _AppNavigationState extends State<AppNavigation> {
                             duration: const Duration(milliseconds: 150),
                             curve: Curves.easeInOut,
                             decoration: BoxDecoration(
-                              color: theme.colorScheme.primary.withOpacity(0.15),
+                              color: theme.colorScheme.primary.withValues(
+                                alpha: 0.15,
+                              ),
                               borderRadius: BorderRadius.circular(100),
                             ),
                             // margin: const EdgeInsets.symmetric(horizontal: 0),
@@ -97,7 +112,8 @@ class _AppNavigationState extends State<AppNavigation> {
                           children: [
                             Icon(
                               isSelected
-                                  ? destinations[index]['selectedIcon'] as IconData
+                                  ? destinations[index]['selectedIcon']
+                                        as IconData
                                   : destinations[index]['icon'] as IconData,
                               color: isSelected
                                   ? theme.colorScheme.primary
@@ -112,7 +128,9 @@ class _AppNavigationState extends State<AppNavigation> {
                                 color: isSelected
                                     ? theme.colorScheme.primary
                                     : theme.textTheme.bodyMedium?.color,
-                                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                                fontWeight: isSelected
+                                    ? FontWeight.bold
+                                    : FontWeight.normal,
                               ),
                             ),
                           ],
