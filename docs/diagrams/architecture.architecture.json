@@ -1,0 +1,294 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Hiragana Component Architecture",
+    "subtitle": "Flutter layers, local persistence, and user-configured external services",
+    "quality_profile": "showcase"
+  },
+  "components": [
+    {
+      "id": "ui",
+      "type": "frontend",
+      "label": "UI Layer",
+      "sublabel": "screens, widgets, animations",
+      "pos": [
+        40,
+        200
+      ],
+      "size": [
+        170,
+        84
+      ]
+    },
+    {
+      "id": "providers",
+      "type": "frontend",
+      "label": "Riverpod Providers",
+      "sublabel": "state + dependency wiring",
+      "pos": [
+        320,
+        200
+      ],
+      "size": [
+        170,
+        84
+      ],
+      "tag": "pre-seeded"
+    },
+    {
+      "id": "domain",
+      "type": "backend",
+      "label": "Domain Layer",
+      "sublabel": "entities + contracts",
+      "pos": [
+        600,
+        200
+      ],
+      "size": [
+        170,
+        84
+      ],
+      "tag": "pure Dart"
+    },
+    {
+      "id": "data",
+      "type": "backend",
+      "label": "Data Layer",
+      "sublabel": "audio, LLM, storage, export",
+      "pos": [
+        880,
+        200
+      ],
+      "size": [
+        170,
+        84
+      ],
+      "tag": "all I/O"
+    },
+    {
+      "id": "keys",
+      "type": "security",
+      "label": "API Credentials",
+      "sublabel": "entered in Settings",
+      "pos": [
+        880,
+        50
+      ],
+      "size": [
+        170,
+        84
+      ],
+      "tag": "device only"
+    },
+    {
+      "id": "storage",
+      "type": "database",
+      "label": "Local Storage",
+      "sublabel": "sessions, settings, stats",
+      "pos": [
+        600,
+        360
+      ],
+      "size": [
+        170,
+        84
+      ]
+    },
+    {
+      "id": "native",
+      "type": "messagebus",
+      "label": "Android Native",
+      "sublabel": "audio split channel",
+      "pos": [
+        880,
+        360
+      ],
+      "size": [
+        170,
+        84
+      ],
+      "tag": "Kotlin"
+    },
+    {
+      "id": "azure",
+      "type": "external",
+      "label": "Azure OpenAI",
+      "sublabel": "transcription + rewrite",
+      "pos": [
+        1220,
+        50
+      ],
+      "size": [
+        170,
+        84
+      ]
+    },
+    {
+      "id": "gemini",
+      "type": "external",
+      "label": "Google Gemini",
+      "sublabel": "block rewrite",
+      "pos": [
+        1220,
+        166
+      ],
+      "size": [
+        170,
+        84
+      ]
+    },
+    {
+      "id": "telegram",
+      "type": "external",
+      "label": "Telegram Bot API",
+      "sublabel": "optional export",
+      "pos": [
+        1220,
+        282
+      ],
+      "size": [
+        170,
+        84
+      ]
+    },
+    {
+      "id": "betterstack",
+      "type": "external",
+      "label": "Better Stack",
+      "sublabel": "opt-in diagnostics",
+      "pos": [
+        1220,
+        398
+      ],
+      "size": [
+        170,
+        84
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Android device",
+      "wraps": [
+        "ui",
+        "providers",
+        "domain",
+        "data",
+        "keys",
+        "storage",
+        "native"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "External services, user configured",
+      "wraps": [
+        "azure",
+        "gemini",
+        "telegram",
+        "betterstack"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "ui-providers",
+      "from": "ui",
+      "to": "providers",
+      "label": "watch state",
+      "variant": "emphasis"
+    },
+    {
+      "id": "providers-domain",
+      "from": "providers",
+      "to": "domain",
+      "label": "call contracts",
+      "variant": "emphasis"
+    },
+    {
+      "id": "domain-data",
+      "from": "domain",
+      "to": "data",
+      "label": "implemented by",
+      "variant": "dashed"
+    },
+    {
+      "id": "keys-data",
+      "from": "keys",
+      "to": "data",
+      "label": "credentials",
+      "variant": "security",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "labelDy": 22
+    },
+    {
+      "id": "data-storage",
+      "from": "data",
+      "to": "storage",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "data-native",
+      "from": "data",
+      "to": "native",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "data-azure",
+      "from": "data",
+      "to": "azure",
+      "variant": "emphasis"
+    },
+    {
+      "id": "data-gemini",
+      "from": "data",
+      "to": "gemini"
+    },
+    {
+      "id": "data-telegram",
+      "from": "data",
+      "to": "telegram",
+      "variant": "dashed"
+    },
+    {
+      "id": "data-betterstack",
+      "from": "data",
+      "to": "betterstack",
+      "variant": "dashed"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Layered By Responsibility",
+      "items": [
+        "UI renders provider state and holds no business logic",
+        "Domain is pure Dart: entities, contracts, typed Result errors",
+        "Data owns every disk, network, and platform call"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "State And Persistence",
+      "items": [
+        "Riverpod providers are seeded before the first frame",
+        "Every mutation persists immediately, with no Save action",
+        "Sessions and statistics live locally as JSON"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "No Hiragana Backend",
+      "items": [
+        "User-supplied keys never leave the device",
+        "AI calls go straight to the provider the user selected",
+        "Telegram export and diagnostics are opt-in and off by default"
+      ]
+    }
+  ]
+}

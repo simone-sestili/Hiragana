@@ -6,7 +6,7 @@
 
 ## 1. What Hiragana does
 
-Hiragana is a mobile app for capturing and structuring spoken thoughts. The user opens the app, taps a microphone button, and speaks freely — recording a stream of consciousness, a meeting note, a technical idea, or any unstructured thought. When recording stops, Hiragana sends the audio to Azure OpenAI's Whisper transcription service, receives a raw text transcription, and automatically segments it into semantic blocks. Each block is an independently manageable chunk of text that can then be rewritten by an LLM in a chosen mode (simplified, clarified, compressed, structured as bullet points, etc.).
+Hiragana is a mobile app for capturing and structuring spoken thoughts. The user opens the app, taps a microphone button, and speaks freely — recording a stream of consciousness, a meeting note, a technical idea, or any unstructured thought. When recording stops, Hiragana sends the audio to Azure OpenAI's audio transcription endpoint (a `gpt-4o` transcription deployment), receives a raw text transcription, and automatically segments it into semantic blocks. Each block is an independently manageable chunk of text that can then be rewritten by an LLM in a chosen mode (simplified, clarified, compressed, structured as bullet points, etc.).
 
 ### The problem
 
@@ -34,7 +34,7 @@ The primary user is someone who thinks well out loud but struggles to produce wr
 | **Rewrite mode** | The instruction given to the LLM when processing a block (simplify, clarify, compress, expand, rephrase, structure, executive summary, notes). Maps to `RewriteMode`. |
 | **Simplification strength** | How aggressively the LLM rewrites (light / moderate / strong). Maps to `SimplificationStrength`. |
 | **Provider** | An AI service backend: Azure OpenAI or Google Gemini. Maps to `LLMProvider`. |
-| **Transcription** | The raw text output of the Whisper service applied to an audio recording. Stored in `TranscriptionSession.rawTranscription`. |
+| **Transcription** | The raw text output of the Azure OpenAI transcription endpoint applied to an audio recording. Stored in `TranscriptionSession.rawTranscription`. |
 | **Segmentation** | The process that splits raw transcription text into blocks. Implemented in `SemanticSegmenterImpl`. |
 | **Token** | Unit of LLM processing cost. The app tracks token usage per session and in aggregate via `UsageStatistics`. |
 
@@ -54,7 +54,7 @@ The primary user is someone who thinks well out loud but struggles to produce wr
 ├─▶  User taps Stop
 │      → recording file finalized
 │      → status: transcribing
-│      → audio file sent to Azure OpenAI Whisper API
+│      → audio file sent to the Azure OpenAI transcription API
 │      → raw transcription text received
 │
 ├─▶  Transcription complete
@@ -87,7 +87,7 @@ These are the "laws" of the app — things a new developer must understand to av
 - **Sessions are immutable containers, blocks are mutable.** A session's metadata and raw transcription never change after creation; only the blocks within it are editable (via new versions).
 - **Every write to state is immediately persisted.** The app pre-loads all data at startup and saves to SharedPreferences on every state change. There is no explicit "Save" action.
 - **Block versions are append-only.** Rewriting a block does not overwrite its content; it adds a new `BlockVersion`. Users can always revert to any previous version.
-- **The raw transcription is always preserved.** The original Whisper output is stored in `TranscriptionSession.rawTranscription` and is never modified by AI processing.
+- **The raw transcription is always preserved.** The original transcription output is stored in `TranscriptionSession.rawTranscription` and is never modified by AI processing.
 - **AI providers are user-configured at runtime.** No API credentials are bundled with the app. Both Azure OpenAI and Gemini require the user to enter their own keys in Settings before the transcription/rewrite features work.
 - **Optional developer integrations are build-time configured.** Telegram export and Better Stack diagnostics read values from `--dart-define-from-file`; they are disabled when values are absent. The Telegram chat ID remains user-configured at runtime.
 - **Persistence has an app-specific fallback.** Sessions and statistics live in
