@@ -1,7 +1,10 @@
 # AI
 .skills/
 
-# Telegram bot token — keep out of version control
+# Local build-time configuration — keep credentials out of version control
+config/*.json
+!config/runtime.example.json
+# Legacy local Telegram config; no longer read by the application.
 lib/core/constants/telegram_config.dart
 
 # Miscellaneous
