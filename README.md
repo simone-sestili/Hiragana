@@ -9,10 +9,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/simone-sestili/hiragana/actions/workflows/ci.yml"><img src="https://github.com/simone-sestili/hiragana/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/platform-Android-3DDC84?logo=android&logoColor=white" alt="Android">
-  <img src="https://img.shields.io/badge/Flutter-3.38-02569B?logo=flutter&logoColor=white" alt="Flutter 3.38">
-  <img src="https://img.shields.io/badge/license-All%20Rights%20Reserved-lightgrey" alt="All Rights Reserved">
+  <a href="https://github.com/simone-sestili/hiragana/actions/workflows/ci.yml"><img src="https://github.com/simone-sestili/hiragana/actions/workflows/ci.yml/badge.svg" alt="Validate"></a>
+  <a href="https://github.com/simone-sestili/hiragana/releases"><img src="https://img.shields.io/github/v/release/simone-sestili/hiragana?display_name=tag&sort=semver" alt="GitHub Release"></a>
+  <a href="docs/07-permissions-and-platform.md"><img src="https://img.shields.io/badge/platform-Android-3DDC84?logo=android&logoColor=white" alt="Android"></a>
+  <a href="https://flutter.dev"><img src="https://img.shields.io/badge/Flutter-3.38-02569B?logo=flutter&logoColor=white" alt="Flutter 3.38"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Portfolio%20Source%20License-lightgrey" alt="Portfolio Source License"></a>
 </p>
 
 Hiragana is an Android voice-notes app that records long-form thoughts,
@@ -20,10 +21,7 @@ transcribes them with Azure OpenAI, divides the result into semantic blocks,
 and lets each block be clarified, compressed, rephrased, or structured with an
 LLM.
 
-> [!NOTE]
-> **Product media placeholder:** add one 8–12 second recording-to-rewrite GIF
-> here, followed by three screenshots for recording, block editing, and
-> statistics.
+![Hiragana Android app mockup showing recording, history, and statistics](docs/assets/app-mockup-light.png)
 
 ## Why Hiragana?
 
@@ -137,6 +135,9 @@ ratchetable as platform and UI seams become easier to isolate.
 ## Architecture
 
 ```text
+assets/         # images bundled with the Flutter application
+docs/
+└── assets/     # screenshots and repository-only presentation media
 lib/
 ├── core/       # theme, configuration, logging, errors, shared utilities
 ├── data/       # audio, API clients, segmentation, Telegram, local storage
@@ -164,11 +165,11 @@ See the deeper technical documentation:
 
 ## Platform status
 
-**Android is the only supported and tested platform.** The repository currently
-retains Flutter-generated iOS and web scaffolding for possible future work, but
-those targets are not part of CI and must not be considered functional.
-Android-specific audio splitting has no equivalent implementation on either
-target.
+**Android is the only supported and tested platform.** Unused generated iOS and
+web scaffolding has been removed so the repository reflects its real support
+surface. Supporting another target would require a tested replacement for the
+Android-native audio splitting channel, platform-specific permission handling,
+and a dedicated CI job.
 
 ## Known trade-offs
 
