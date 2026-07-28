@@ -1,8 +1,8 @@
 # Hiragana — Android Platform and Permissions
 
-> Android is the only supported and tested platform. Generated iOS and web
-> scaffolding is retained for possible future work but is excluded from CI and
-> must not be interpreted as functional support.
+> Android is the only supported and tested platform. Unused iOS and web
+> scaffolding has been removed so the repository matches its actual support
+> surface.
 
 ## 1. Minimum platform
 
@@ -71,13 +71,14 @@ The Kotlin handler uses Android media APIs to divide an audio file into
 temporary chunks. Dart transcribes those chunks in order and deletes temporary
 files afterward.
 
-This native implementation is the main reason iOS and web are not currently
-supported: neither scaffold contains an equivalent channel implementation.
+This native implementation is the main reason additional platform targets are
+not currently included: they would require an equivalent, tested audio-split
+implementation.
 
 ## 5. Platform roadmap
 
-Adding a platform requires all of the following, not only regenerated Flutter
-scaffolding:
+Adding another platform requires all of the following, not only running
+`flutter create` to regenerate scaffolding:
 
 - audio recording and playback validation;
 - import and persistence behaviour;
