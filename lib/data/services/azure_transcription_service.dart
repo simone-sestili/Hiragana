@@ -23,11 +23,11 @@ class AzureTranscriptionService implements TranscriptionService {
     required String? endpoint,
     required String? deploymentName,
     required String? apiVersion,
-  })  : _dio = dio ?? Dio(),
-        _apiKey = apiKey,
-        _endpoint = endpoint,
-        _deploymentName = deploymentName,
-        _apiVersion = apiVersion;
+  }) : _dio = dio ?? Dio(),
+       _apiKey = apiKey,
+       _endpoint = endpoint,
+       _deploymentName = deploymentName,
+       _apiVersion = apiVersion;
 
   @override
   bool get supportsStreaming => false;
@@ -39,27 +39,39 @@ class AzureTranscriptionService implements TranscriptionService {
     bool detectLanguage = true,
     Duration? audioDuration,
   }) async {
-    BetterStackLogger.info('___Starting transcription___', data: {
-      'filePath': filePath,
-      'languageCode': languageCode,
-      'detectLanguage': detectLanguage,
-      'audioDuration': audioDuration?.inSeconds,
-      'endpoint': _endpoint ?? "",
-      'hasApiKey': _apiKey?.isNotEmpty ?? false,
-      'deploymentName': _deploymentName ?? "",
-    });
-    
-    if (_apiKey == null || _apiKey.isEmpty || _endpoint == null || _endpoint.isEmpty) {
-      return Failure(TranscriptionError.failed(details: 'Azure OpenAI is not configured.'));
+    BetterStackLogger.info(
+      'Transcription started',
+      data: {
+        'languageCode': languageCode,
+        'detectLanguage': detectLanguage,
+        'audioDuration': audioDuration?.inSeconds,
+        'hasApiKey': _apiKey?.isNotEmpty ?? false,
+        'hasDeployment': _deploymentName?.isNotEmpty ?? false,
+      },
+    );
+
+    if (_apiKey == null ||
+        _apiKey.isEmpty ||
+        _endpoint == null ||
+        _endpoint.isEmpty) {
+      return Failure(
+        TranscriptionError.failed(details: 'Azure OpenAI is not configured.'),
+      );
     }
     if (_deploymentName == null || _deploymentName.isEmpty) {
-      return Failure(TranscriptionError.failed(details: 'Azure OpenAI deployment name is missing.'));
+      return Failure(
+        TranscriptionError.failed(
+          details: 'Azure OpenAI deployment name is missing.',
+        ),
+      );
     }
 
     final file = File(filePath);
     if (!await file.exists()) {
-      BetterStackLogger.error('Audio file not found', data: {'filePath': filePath});
-      return Failure(TranscriptionError.failed(details: 'Audio file not found.'));
+      BetterStackLogger.error('Audio file not found');
+      return Failure(
+        TranscriptionError.failed(details: 'Audio file not found.'),
+      );
     }
 
     // ── Chunk long recordings to work around the ~10 min API limit ────
@@ -72,8 +84,13 @@ class AzureTranscriptionService implements TranscriptionService {
       );
       didChunk = chunkPaths.length > 1;
     } catch (e) {
-      BetterStackLogger.error('Audio chunking failed', data: {'error': e.toString()});
-      return Failure(TranscriptionError.failed(details: 'Failed to prepare audio: $e'));
+      BetterStackLogger.error(
+        'Audio chunking failed',
+        data: {'failureType': e.runtimeType.toString()},
+      );
+      return Failure(
+        TranscriptionError.failed(details: 'Failed to prepare audio: $e'),
+      );
     }
 
     // ── Transcribe each chunk and aggregate ───────────────────────────
@@ -84,7 +101,10 @@ class AzureTranscriptionService implements TranscriptionService {
     try {
       for (int i = 0; i < chunkPaths.length; i++) {
         if (didChunk) {
-          BetterStackLogger.info('Transcribing chunk ${i + 1}/${chunkPaths.length}');
+          BetterStackLogger.info(
+            'Transcribing audio chunk',
+            data: {'chunkIndex': i + 1, 'chunkCount': chunkPaths.length},
+          );
         }
 
         final result = await _transcribeSingleFile(
@@ -110,18 +130,23 @@ class AzureTranscriptionService implements TranscriptionService {
 
     final fullText = textParts.join(' ');
 
-    BetterStackLogger.info('Transcription complete', data: {
-      'chunks': chunkPaths.length,
-      'textLength': fullText.length,
-      'totalInputTokens': totalInputTokens,
-      'totalOutputTokens': totalOutputTokens,
-    });
+    BetterStackLogger.info(
+      'Transcription complete',
+      data: {
+        'chunks': chunkPaths.length,
+        'textLength': fullText.length,
+        'totalInputTokens': totalInputTokens,
+        'totalOutputTokens': totalOutputTokens,
+      },
+    );
 
-    return Success(TranscriptionResult(
-      text: fullText,
-      inputTokens: totalInputTokens,
-      outputTokens: totalOutputTokens,
-    ));
+    return Success(
+      TranscriptionResult(
+        text: fullText,
+        inputTokens: totalInputTokens,
+        outputTokens: totalOutputTokens,
+      ),
+    );
   }
 
   /// Transcribes a single audio file (no chunking).
@@ -132,22 +157,21 @@ class AzureTranscriptionService implements TranscriptionService {
   }) async {
     final file = File(filePath);
     try {
-      final apiVersion = _apiVersion?.isNotEmpty == true ? _apiVersion! : '2024-06-01';
-      final url = '$_endpoint/openai/deployments/$_deploymentName/audio/transcriptions?api-version=$apiVersion';
+      final apiVersion = _apiVersion?.isNotEmpty == true
+          ? _apiVersion!
+          : '2024-06-01';
+      final url =
+          '$_endpoint/openai/deployments/$_deploymentName/audio/transcriptions?api-version=$apiVersion';
       final fileName = file.path.split(Platform.pathSeparator).last;
       final fileSize = await file.length();
 
-      BetterStackLogger.debug('Sending transcription...', data: {
-        'url': url,
-        'fileName': fileName,
-        'fileSizeBytes': fileSize,
-      });
+      BetterStackLogger.debug(
+        'Sending transcription...',
+        data: {'fileSizeBytes': fileSize},
+      );
 
       final formData = FormData.fromMap({
-        'file': await MultipartFile.fromFile(
-          file.path,
-          filename: fileName,
-        ),
+        'file': await MultipartFile.fromFile(file.path, filename: fileName),
         'model': _deploymentName,
         if (!detectLanguage && languageCode != null) 'language': languageCode,
       });
@@ -167,7 +191,6 @@ class AzureTranscriptionService implements TranscriptionService {
       final data = response.data as Map<String, dynamic>;
       final text = (data['text'] as String?)?.trim() ?? '';
 
-
       // Parse token usage from API response
       int inputTokens = 0;
       int outputTokens = 0;
@@ -177,18 +200,23 @@ class AzureTranscriptionService implements TranscriptionService {
         outputTokens = usage['output_tokens'] as int? ?? 0;
       }
 
-      BetterStackLogger.info('Chunk transcription successful', data: {
-        'textLength': text.length,
-        'processingTimeMs': stopwatch.elapsedMilliseconds,
-        'inputTokens': inputTokens,
-        'outputTokens': outputTokens,
-      });
+      BetterStackLogger.info(
+        'Chunk transcription successful',
+        data: {
+          'textLength': text.length,
+          'processingTimeMs': stopwatch.elapsedMilliseconds,
+          'inputTokens': inputTokens,
+          'outputTokens': outputTokens,
+        },
+      );
 
-      return Success(TranscriptionResult(
-        text: text,
-        inputTokens: inputTokens,
-        outputTokens: outputTokens,
-      ));
+      return Success(
+        TranscriptionResult(
+          text: text,
+          inputTokens: inputTokens,
+          outputTokens: outputTokens,
+        ),
+      );
     } on DioException catch (e) {
       return Failure(_handleDioError(e));
     } catch (e) {
@@ -203,7 +231,11 @@ class AzureTranscriptionService implements TranscriptionService {
     bool detectLanguage = true,
     String format = 'wav',
   }) async {
-    return Failure(TranscriptionError.failed(details: 'Audio buffer transcription is not supported.'));
+    return Failure(
+      TranscriptionError.failed(
+        details: 'Audio buffer transcription is not supported.',
+      ),
+    );
   }
 
   @override
@@ -213,31 +245,56 @@ class AzureTranscriptionService implements TranscriptionService {
     void Function(String finalText)? onFinalResult,
     void Function(TranscriptionError error)? onError,
   }) async {
-    return Failure(TranscriptionError.failed(details: 'Streaming transcription is not supported.'));
+    return Failure(
+      TranscriptionError.failed(
+        details: 'Streaming transcription is not supported.',
+      ),
+    );
   }
 
   @override
-  Future<Result<void, TranscriptionError>> feedAudioData(List<int> audioData) async {
-    return Failure(TranscriptionError.failed(details: 'Streaming transcription is not supported.'));
+  Future<Result<void, TranscriptionError>> feedAudioData(
+    List<int> audioData,
+  ) async {
+    return Failure(
+      TranscriptionError.failed(
+        details: 'Streaming transcription is not supported.',
+      ),
+    );
   }
 
   @override
-  Future<Result<TranscriptionResult, TranscriptionError>> stopStreaming() async {
-    return Failure(TranscriptionError.failed(details: 'Streaming transcription is not supported.'));
+  Future<Result<TranscriptionResult, TranscriptionError>>
+  stopStreaming() async {
+    return Failure(
+      TranscriptionError.failed(
+        details: 'Streaming transcription is not supported.',
+      ),
+    );
   }
 
   @override
-  Future<Result<List<String>, TranscriptionError>> getSupportedLanguages() async {
+  Future<Result<List<String>, TranscriptionError>>
+  getSupportedLanguages() async {
     return const Success([]);
   }
 
   @override
   Future<Result<bool, TranscriptionError>> validateConfiguration() async {
-    if (_apiKey == null || _apiKey.isEmpty || _endpoint == null || _endpoint.isEmpty) {
-      return Failure(TranscriptionError.failed(details: 'Azure OpenAI is not configured.'));
+    if (_apiKey == null ||
+        _apiKey.isEmpty ||
+        _endpoint == null ||
+        _endpoint.isEmpty) {
+      return Failure(
+        TranscriptionError.failed(details: 'Azure OpenAI is not configured.'),
+      );
     }
     if (_deploymentName == null || _deploymentName.isEmpty) {
-      return Failure(TranscriptionError.failed(details: 'Azure OpenAI deployment name is missing.'));
+      return Failure(
+        TranscriptionError.failed(
+          details: 'Azure OpenAI deployment name is missing.',
+        ),
+      );
     }
     return const Success(true);
   }
@@ -257,16 +314,18 @@ class AzureTranscriptionService implements TranscriptionService {
       BetterStackLogger.warn('Transcription rate limit exceeded');
       return TranscriptionError.failed(details: 'Rate limit exceeded.');
     }
-    if (e.type == DioExceptionType.connectionTimeout || e.type == DioExceptionType.receiveTimeout) {
-      BetterStackLogger.warn('Transcription request timed out', data: {
-        'type': e.type.name,
-      });
+    if (e.type == DioExceptionType.connectionTimeout ||
+        e.type == DioExceptionType.receiveTimeout) {
+      BetterStackLogger.warn(
+        'Transcription request timed out',
+        data: {'type': e.type.name},
+      );
       return TranscriptionError.failed(details: 'Request timed out.');
     }
-    BetterStackLogger.error('Transcription unhandled error', data: {
-      'statusCode': status,
-      'message': e.message,
-    });
+    BetterStackLogger.error(
+      'Transcription unhandled error',
+      data: {'statusCode': status, 'failureType': e.type.name},
+    );
     return TranscriptionError.failed(details: e.message);
   }
 }

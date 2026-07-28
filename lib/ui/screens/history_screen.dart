@@ -19,7 +19,7 @@ import '../../domain/entities/transcription_session.dart';
 /// History screen showing all transcription sessions.
 class HistoryScreen extends ConsumerStatefulWidget {
   const HistoryScreen({super.key});
-  
+
   @override
   ConsumerState<HistoryScreen> createState() => _HistoryScreenState();
 }
@@ -27,16 +27,16 @@ class HistoryScreen extends ConsumerStatefulWidget {
 class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   TranscriptionSession? _pendingDeleteSession;
   Timer? _deleteTimer;
-  
+
   // Search state
   bool _isSearching = false;
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
-  
+
   // Filter state
   _HistoryFilter _currentFilter = _HistoryFilter.all;
-  
+
   @override
   void dispose() {
     _deleteTimer?.cancel();
@@ -47,11 +47,13 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     }
     super.dispose();
   }
-  
+
   /// Filter and search sessions
-  List<TranscriptionSession> _getFilteredSessions(List<TranscriptionSession> sessions) {
+  List<TranscriptionSession> _getFilteredSessions(
+    List<TranscriptionSession> sessions,
+  ) {
     var filtered = sessions;
-    
+
     // Apply filter
     switch (_currentFilter) {
       case _HistoryFilter.all:
@@ -60,22 +62,35 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         filtered = filtered.where((s) => s.isFavorite).toList();
       case _HistoryFilter.today:
         final now = DateTime.now();
-        filtered = filtered.where((s) =>
-            s.createdAt.year == now.year &&
-            s.createdAt.month == now.month &&
-            s.createdAt.day == now.day).toList();
+        filtered = filtered
+            .where(
+              (s) =>
+                  s.createdAt.year == now.year &&
+                  s.createdAt.month == now.month &&
+                  s.createdAt.day == now.day,
+            )
+            .toList();
       case _HistoryFilter.thisWeek:
         final now = DateTime.now();
         final weekStart = now.subtract(Duration(days: now.weekday - 1));
-        filtered = filtered.where((s) => s.createdAt.isAfter(
-            DateTime(weekStart.year, weekStart.month, weekStart.day))).toList();
+        filtered = filtered
+            .where(
+              (s) => s.createdAt.isAfter(
+                DateTime(weekStart.year, weekStart.month, weekStart.day),
+              ),
+            )
+            .toList();
       case _HistoryFilter.thisMonth:
         final now = DateTime.now();
-        filtered = filtered.where((s) =>
-            s.createdAt.year == now.year &&
-            s.createdAt.month == now.month).toList();
+        filtered = filtered
+            .where(
+              (s) =>
+                  s.createdAt.year == now.year &&
+                  s.createdAt.month == now.month,
+            )
+            .toList();
     }
-    
+
     // Apply search
     if (_searchQuery.isNotEmpty) {
       final query = _searchQuery.toLowerCase();
@@ -85,16 +100,16 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             s.tags.any((t) => t.toLowerCase().contains(query));
       }).toList();
     }
-    
+
     return filtered;
   }
-  
+
   @override
   Widget build(BuildContext context) {
     final sessions = ref.watch(sessionsListProvider);
     final filteredSessions = _getFilteredSessions(sessions);
     final theme = Theme.of(context);
-    
+
     return Scaffold(
       appBar: AppBar(
         title: _isSearching
@@ -105,7 +120,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 decoration: InputDecoration(
                   hintText: 'Search transcriptions...',
                   border: InputBorder.none,
-                  hintStyle: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+                  hintStyle: TextStyle(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                   filled: false,
                 ),
                 style: TextStyle(color: theme.colorScheme.onSurface),
@@ -138,10 +155,22 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             onSelected: (filter) => setState(() => _currentFilter = filter),
             itemBuilder: (context) => [
               _buildFilterItem(_HistoryFilter.all, 'All sessions', Icons.list),
-              _buildFilterItem(_HistoryFilter.favorites, 'Favorites', Icons.favorite),
+              _buildFilterItem(
+                _HistoryFilter.favorites,
+                'Favorites',
+                Icons.favorite,
+              ),
               _buildFilterItem(_HistoryFilter.today, 'Today', Icons.today),
-              _buildFilterItem(_HistoryFilter.thisWeek, 'This week', Icons.date_range),
-              _buildFilterItem(_HistoryFilter.thisMonth, 'This month', Icons.calendar_month),
+              _buildFilterItem(
+                _HistoryFilter.thisWeek,
+                'This week',
+                Icons.date_range,
+              ),
+              _buildFilterItem(
+                _HistoryFilter.thisMonth,
+                'This month',
+                Icons.calendar_month,
+              ),
             ],
           ),
         ],
@@ -149,21 +178,25 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       body: sessions.isEmpty
           ? _buildEmptyState(theme)
           : filteredSessions.isEmpty
-              ? _buildNoResultsState(theme)
-              : _buildSessionsList(filteredSessions, ref),
+          ? _buildNoResultsState(theme)
+          : _buildSessionsList(filteredSessions, ref),
     );
   }
-  
+
   PopupMenuEntry<_HistoryFilter> _buildFilterItem(
-    _HistoryFilter filter, String label, IconData icon,
+    _HistoryFilter filter,
+    String label,
+    IconData icon,
   ) {
     return PopupMenuItem<_HistoryFilter>(
       value: filter,
       child: Row(
         children: [
-          Icon(icon, size: 20, color: _currentFilter == filter
-              ? AppColors.primaryLight
-              : null),
+          Icon(
+            icon,
+            size: 20,
+            color: _currentFilter == filter ? AppColors.primaryLight : null,
+          ),
           const SizedBox(width: 12),
           Text(label),
           if (_currentFilter == filter) ...[
@@ -174,7 +207,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       ),
     );
   }
-  
+
   Widget _buildNoResultsState(ThemeData theme) {
     return Center(
       child: Column(
@@ -187,7 +220,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           ),
           const SizedBox(height: 16),
           Text(
-            _searchQuery.isNotEmpty ? 'No results found' : 'No sessions match this filter',
+            _searchQuery.isNotEmpty
+                ? 'No results found'
+                : 'No sessions match this filter',
             style: AppTypography.titleMedium.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -206,7 +241,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       ),
     );
   }
-  
+
   Widget _buildEmptyState(ThemeData theme) {
     return Center(
       child: Column(
@@ -235,7 +270,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       ),
     );
   }
-  
+
   Widget _buildSessionsList(List sessions, WidgetRef ref) {
     return ListView.builder(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
@@ -254,10 +289,13 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       },
     );
   }
-  
-  void _showTranscriptionDialog(BuildContext context, TranscriptionSession session) {
+
+  void _showTranscriptionDialog(
+    BuildContext context,
+    TranscriptionSession session,
+  ) {
     final transcription = session.rawTranscription;
-    
+
     if (transcription == null || transcription.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -267,7 +305,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       );
       return;
     }
-    
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -279,10 +317,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       ),
     );
   }
-  
+
   void _copyTranscription(TranscriptionSession session) {
     final transcription = session.rawTranscription;
-    
+
     if (transcription == null || transcription.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -292,10 +330,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       );
       return;
     }
-    
+
     Clipboard.setData(ClipboardData(text: transcription));
     HapticFeedback.mediumImpact();
-    
+
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('Transcription copied to clipboard'),
@@ -305,8 +343,11 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       ),
     );
   }
-  
-  void _showOptionsBottomSheet(BuildContext context, TranscriptionSession session) {
+
+  void _showOptionsBottomSheet(
+    BuildContext context,
+    TranscriptionSession session,
+  ) {
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
@@ -321,74 +362,87 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 const SizedBox(height: 12),
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(2),
+                Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 20),
-              ListTile(
-                leading: const Icon(Icons.edit, color: AppColors.info),
-                title: const Text('Rename'),
-                onTap: () {
-                  Navigator.pop(context);
-                  _showRenameDialog(context, session);
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.copy, color: AppColors.primaryLight),
-                title: const Text('Copy Transcription'),
-                onTap: () {
-                  Navigator.pop(context);
-                  _copyTranscription(session);
-                },
-              ),
-              ListTile(
-                leading: Icon(
-                  session.isFavorite ? Icons.favorite : Icons.favorite_border,
-                  color: AppColors.primaryLight,
+                const SizedBox(height: 20),
+                ListTile(
+                  leading: const Icon(Icons.edit, color: AppColors.info),
+                  title: const Text('Rename'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    _showRenameDialog(context, session);
+                  },
                 ),
-                title: Text(session.isFavorite ? 'Remove from Favorites' : 'Add to Favorites'),
-                onTap: () {
-                  Navigator.pop(context);
-                  ref.read(sessionsListProvider.notifier).toggleFavorite(session.id);
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.share, color: AppColors.info),
-                title: const Text('Share'),
-                onTap: () {
-                  Navigator.pop(context);
-                  // Implement share functionality
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.refresh, color: AppColors.warning),
-                title: const Text('Redo Transcription'),
-                onTap: () {
-                  Navigator.pop(context);
-                  _retranscribeSession(session);
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.delete_outline, color: AppColors.error),
-                title: const Text('Delete'),
-                onTap: () {
-                  Navigator.pop(context);
-                  _deleteSession(session);
-                },
-              ),
-              const SizedBox(height: 12),
-            ],
-          ),
+                ListTile(
+                  leading: const Icon(
+                    Icons.copy,
+                    color: AppColors.primaryLight,
+                  ),
+                  title: const Text('Copy Transcription'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    _copyTranscription(session);
+                  },
+                ),
+                ListTile(
+                  leading: Icon(
+                    session.isFavorite ? Icons.favorite : Icons.favorite_border,
+                    color: AppColors.primaryLight,
+                  ),
+                  title: Text(
+                    session.isFavorite
+                        ? 'Remove from Favorites'
+                        : 'Add to Favorites',
+                  ),
+                  onTap: () {
+                    Navigator.pop(context);
+                    ref
+                        .read(sessionsListProvider.notifier)
+                        .toggleFavorite(session.id);
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.share, color: AppColors.info),
+                  title: const Text('Share'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    // Implement share functionality
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.refresh, color: AppColors.warning),
+                  title: const Text('Redo Transcription'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    _retranscribeSession(session);
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(
+                    Icons.delete_outline,
+                    color: AppColors.error,
+                  ),
+                  title: const Text('Delete'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    _deleteSession(session);
+                  },
+                ),
+                const SizedBox(height: 12),
+              ],
+            ),
           ),
         ),
       ),
     );
-
   }
 
   Future<void> _retranscribeSession(TranscriptionSession session) async {
@@ -409,10 +463,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
 
     // Mark session as transcribing
     final sessionsNotifier = ref.read(sessionsListProvider.notifier);
-    sessionsNotifier.updateSession(session.copyWith(
-      status: SessionStatus.transcribing,
-      updatedAt: DateTime.now(),
-    ));
+    sessionsNotifier.updateSession(
+      session.copyWith(
+        status: SessionStatus.transcribing,
+        updatedAt: DateTime.now(),
+      ),
+    );
 
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -445,7 +501,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           } catch (_) {}
         }
 
-        final deploymentName = settings.azureDeploymentName ?? 'gpt-4o-transcribe';
+        final deploymentName =
+            settings.azureDeploymentName ?? 'gpt-4o-transcribe';
         final estimatedCost = TokenPricingConfig.calculateCost(
           deploymentName: deploymentName,
           inputTokens: transcription.inputTokens,
@@ -467,12 +524,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         sessionsNotifier.updateSession(updated);
 
         // Update statistics with new token usage
-        ref.read(statisticsProvider.notifier).addTokenUsage(
-          inputTokens: transcription.inputTokens,
-          outputTokens: transcription.outputTokens,
-          provider: settings.selectedProvider,
-          cost: estimatedCost,
-        );
+        ref
+            .read(statisticsProvider.notifier)
+            .addTokenUsage(
+              inputTokens: transcription.inputTokens,
+              outputTokens: transcription.outputTokens,
+              provider: settings.selectedProvider,
+              cost: estimatedCost,
+            );
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -485,34 +544,43 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         }
       } else {
         final error = result.errorOrNull;
-        BetterStackLogger.error('Re-transcription failed', data: {
-          'sessionId': session.id,
-          'errorMessage': error?.message,
-        });
+        BetterStackLogger.error(
+          'Re-transcription failed',
+          data: {'failureCode': error?.code},
+        );
 
-        sessionsNotifier.updateSession(session.copyWith(
-          status: SessionStatus.failed,
-          errorMessage: error?.message,
-          updatedAt: DateTime.now(),
-        ));
+        sessionsNotifier.updateSession(
+          session.copyWith(
+            status: SessionStatus.failed,
+            errorMessage: error?.message,
+            updatedAt: DateTime.now(),
+          ),
+        );
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Transcription failed: ${error?.message ?? 'Unknown error'}'),
+              content: Text(
+                'Transcription failed: ${error?.message ?? 'Unknown error'}',
+              ),
               backgroundColor: AppColors.error,
             ),
           );
         }
       }
     } catch (e) {
-      BetterStackLogger.error('Re-transcription error', data: {'error': e.toString()});
+      BetterStackLogger.error(
+        'Re-transcription error',
+        data: {'failureType': e.runtimeType.toString()},
+      );
 
-      sessionsNotifier.updateSession(session.copyWith(
-        status: SessionStatus.failed,
-        errorMessage: e.toString(),
-        updatedAt: DateTime.now(),
-      ));
+      sessionsNotifier.updateSession(
+        session.copyWith(
+          status: SessionStatus.failed,
+          errorMessage: e.toString(),
+          updatedAt: DateTime.now(),
+        ),
+      );
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -532,7 +600,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       builder: (context) {
         final theme = Theme.of(context);
         return Dialog(
-          insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 24,
+            vertical: 32,
+          ),
           backgroundColor: theme.colorScheme.surface,
           child: Container(
             width: double.infinity,
@@ -552,9 +623,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 TextField(
                   controller: controller,
                   autofocus: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Session Title',
-                  ),
+                  decoration: const InputDecoration(labelText: 'Session Title'),
                 ),
                 const SizedBox(height: 24),
                 Row(
@@ -570,7 +639,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                         final newTitle = controller.text.trim();
                         if (newTitle.isNotEmpty && newTitle != session.title) {
                           final updated = session.copyWith(title: newTitle);
-                          ref.read(sessionsListProvider.notifier).updateSession(updated);
+                          ref
+                              .read(sessionsListProvider.notifier)
+                              .updateSession(updated);
                         }
                         Navigator.pop(context);
                       },
@@ -585,20 +656,20 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       },
     );
   }
-  
+
   void _deleteSession(TranscriptionSession session) {
     // Cancel any previous pending deletion
     _deleteTimer?.cancel();
     if (_pendingDeleteSession != null) {
       _performActualDeletion(_pendingDeleteSession!);
     }
-    
+
     // Remove from list immediately (visual feedback)
     ref.read(sessionsListProvider.notifier).removeSession(session.id);
-    
+
     // Store the session for potential undo
     _pendingDeleteSession = session;
-    
+
     // Show undo toast with circular countdown
     UndoToast.show(
       context,
@@ -609,7 +680,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         // Timer will handle actual deletion
       },
     );
-    
+
     // Start timer to delete files after 5 seconds
     _deleteTimer = Timer(const Duration(seconds: 5), () {
       if (_pendingDeleteSession != null) {
@@ -618,19 +689,19 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       }
     });
   }
-  
+
   void _undoDelete() {
     // Cancel the deletion timer
     _deleteTimer?.cancel();
-    
+
     if (_pendingDeleteSession == null) return;
-    
+
     // Restore the session to the list
     ref.read(sessionsListProvider.notifier).addSession(_pendingDeleteSession!);
-    
+
     // Clear pending deletion
     _pendingDeleteSession = null;
-    
+
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -642,7 +713,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       );
     }
   }
-  
+
   Future<void> _performActualDeletion(TranscriptionSession session) async {
     try {
       // Delete audio file if it exists
@@ -652,7 +723,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           await audioFile.delete();
         }
       }
-      
+
       // Delete transcript file if it exists
       final transcriptPath = session.metadata?['transcriptPath'] as String?;
       if (transcriptPath != null) {
@@ -665,17 +736,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       // Silently fail - files might already be deleted
     }
   }
-
 }
 
 /// Filter options for history
-enum _HistoryFilter {
-  all,
-  favorites,
-  today,
-  thisWeek,
-  thisMonth,
-}
+enum _HistoryFilter { all, favorites, today, thisWeek, thisMonth }
 
 /// Bottom sheet to display transcription detail (unified style with home page)
 class _TranscriptionDetailSheet extends StatefulWidget {
@@ -690,7 +754,8 @@ class _TranscriptionDetailSheet extends StatefulWidget {
   });
 
   @override
-  State<_TranscriptionDetailSheet> createState() => _TranscriptionDetailSheetState();
+  State<_TranscriptionDetailSheet> createState() =>
+      _TranscriptionDetailSheetState();
 }
 
 class _TranscriptionDetailSheetState extends State<_TranscriptionDetailSheet>
@@ -733,8 +798,10 @@ class _TranscriptionDetailSheetState extends State<_TranscriptionDetailSheet>
   Future<void> _sendToTelegram() async {
     final chatId = widget.telegramChatId;
     if (chatId == null || chatId.trim().isEmpty) {
-      setState(() => _telegramError =
-          'Configura il tuo Telegram Chat ID nelle Impostazioni');
+      setState(
+        () => _telegramError =
+            'Configura il tuo Telegram Chat ID nelle Impostazioni',
+      );
       return;
     }
 
@@ -794,7 +861,9 @@ class _TranscriptionDetailSheetState extends State<_TranscriptionDetailSheet>
               padding: const EdgeInsets.only(bottom: 24),
               decoration: BoxDecoration(
                 color: theme.colorScheme.surface,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(28),
+                ),
                 boxShadow: [
                   BoxShadow(
                     color: Colors.black.withValues(alpha: 0.3),
@@ -811,7 +880,9 @@ class _TranscriptionDetailSheetState extends State<_TranscriptionDetailSheet>
                     width: 40,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
+                      color: theme.colorScheme.onSurfaceVariant.withValues(
+                        alpha: 0.3,
+                      ),
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -878,7 +949,9 @@ class _TranscriptionDetailSheetState extends State<_TranscriptionDetailSheet>
                           color: theme.colorScheme.surfaceContainerHighest,
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
-                            color: theme.colorScheme.outline.withValues(alpha: 0.2),
+                            color: theme.colorScheme.outline.withValues(
+                              alpha: 0.2,
+                            ),
                           ),
                         ),
                         child: SingleChildScrollView(
@@ -899,13 +972,20 @@ class _TranscriptionDetailSheetState extends State<_TranscriptionDetailSheet>
                   Padding(
                     padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
                     child: SlideTransition(
-                      position: Tween<Offset>(
-                        begin: const Offset(0, 0.5),
-                        end: Offset.zero,
-                      ).animate(CurvedAnimation(
-                        parent: _animationController,
-                        curve: const Interval(0.4, 0.8, curve: Curves.easeOut),
-                      )),
+                      position:
+                          Tween<Offset>(
+                            begin: const Offset(0, 0.5),
+                            end: Offset.zero,
+                          ).animate(
+                            CurvedAnimation(
+                              parent: _animationController,
+                              curve: const Interval(
+                                0.4,
+                                0.8,
+                                curve: Curves.easeOut,
+                              ),
+                            ),
+                          ),
                       child: Row(
                         children: [
                           // Copy button
@@ -927,8 +1007,9 @@ class _TranscriptionDetailSheetState extends State<_TranscriptionDetailSheet>
                                 ),
                               ),
                               style: OutlinedButton.styleFrom(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 16),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 16,
+                                ),
                                 foregroundColor: _copied
                                     ? AppColors.success
                                     : AppColors.primaryLight,
@@ -944,8 +1025,9 @@ class _TranscriptionDetailSheetState extends State<_TranscriptionDetailSheet>
                           // Send to Telegram button
                           Expanded(
                             child: FilledButton.icon(
-                              onPressed:
-                                  _sendingTelegram ? null : _sendToTelegram,
+                              onPressed: _sendingTelegram
+                                  ? null
+                                  : _sendToTelegram,
                               icon: AnimatedSwitcher(
                                 duration: const Duration(milliseconds: 200),
                                 child: _sendingTelegram
@@ -970,18 +1052,21 @@ class _TranscriptionDetailSheetState extends State<_TranscriptionDetailSheet>
                                   _sendingTelegram
                                       ? 'Invio...'
                                       : _telegramSent
-                                          ? 'Inviato!'
-                                          : 'Telegram',
-                                  key: ValueKey(_sendingTelegram
-                                      ? 'sending'
-                                      : _telegramSent
-                                          ? 'sent'
-                                          : 'idle'),
+                                      ? 'Inviato!'
+                                      : 'Telegram',
+                                  key: ValueKey(
+                                    _sendingTelegram
+                                        ? 'sending'
+                                        : _telegramSent
+                                        ? 'sent'
+                                        : 'idle',
+                                  ),
                                 ),
                               ),
                               style: FilledButton.styleFrom(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 16),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 16,
+                                ),
                                 backgroundColor: _telegramSent
                                     ? AppColors.success
                                     : AppColors.primaryLight,
@@ -999,14 +1084,18 @@ class _TranscriptionDetailSheetState extends State<_TranscriptionDetailSheet>
                       padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
                       child: Row(
                         children: [
-                          Icon(Icons.error_outline,
-                              size: 16, color: AppColors.error),
+                          Icon(
+                            Icons.error_outline,
+                            size: 16,
+                            color: AppColors.error,
+                          ),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
                               _telegramError!,
-                              style: AppTypography.bodySmall
-                                  .copyWith(color: AppColors.error),
+                              style: AppTypography.bodySmall.copyWith(
+                                color: AppColors.error,
+                              ),
                             ),
                           ),
                         ],
