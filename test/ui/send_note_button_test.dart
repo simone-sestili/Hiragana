@@ -28,7 +28,10 @@ void main() {
     sentCount = 0;
     // Haptic feedback goes through the platform channel.
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(SystemChannels.platform, (call) async => null);
+        .setMockMethodCallHandler(
+          SystemChannels.platform,
+          (call) async => null,
+        );
   });
 
   Future<ProviderContainer> pumpButton(
@@ -81,13 +84,13 @@ void main() {
     );
   }
 
-  const configured = AppSettings(telegramChatId: '42', campfireSendUrl: _sendUrl);
+  const configured = AppSettings(
+    telegramChatId: '42',
+    campfireSendUrl: _sendUrl,
+  );
 
   testWidgets('a tap repeats the last used destination', (tester) async {
-    await pumpButton(
-      tester,
-      configured.copyWith(sendMode: SendMode.campfire),
-    );
+    await pumpButton(tester, configured.copyWith(sendMode: SendMode.campfire));
     expect(find.text('Campfire'), findsOneWidget);
 
     await tester.tap(find.byType(FilledButton));

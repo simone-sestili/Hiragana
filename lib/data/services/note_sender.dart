@@ -78,13 +78,14 @@ class NoteSender {
           'Configura il send URL di Campfire Notes nelle Impostazioni',
       };
 
-  static String _failedMessage(SendDestination destination) =>
-      switch (destination) {
-        SendDestination.telegram =>
-          'Invio a Telegram fallito. Controlla la connessione.',
-        SendDestination.campfire =>
-          'Invio a Campfire Notes fallito. Controlla la connessione e il send URL.',
-      };
+  static String _failedMessage(
+    SendDestination destination,
+  ) => switch (destination) {
+    SendDestination.telegram =>
+      'Invio a Telegram fallito. Controlla la connessione.',
+    SendDestination.campfire =>
+      'Invio a Campfire Notes fallito. Controlla la connessione e il send URL.',
+  };
 
   /// Sends [note] to every destination of [mode] that is not in
   /// [alreadyDelivered] (the result of a previous, partly failed attempt).

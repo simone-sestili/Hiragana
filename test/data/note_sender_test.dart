@@ -58,18 +58,21 @@ void main() {
       expect(outcome.errorMessage, isNull);
     });
 
-    test('reports a destination that is not configured, without sending', () async {
-      final outcome = await sender.send(
-        _note,
-        const AppSettings(telegramChatId: '42'),
-        SendMode.campfire,
-      );
+    test(
+      'reports a destination that is not configured, without sending',
+      () async {
+        final outcome = await sender.send(
+          _note,
+          const AppSettings(telegramChatId: '42'),
+          SendMode.campfire,
+        );
 
-      expect(calls, isEmpty);
-      expect(outcome.isComplete, isFalse);
-      expect(outcome.failures.keys, [SendDestination.campfire]);
-      expect(outcome.errorMessage, contains('Campfire Notes'));
-    });
+        expect(calls, isEmpty);
+        expect(outcome.isComplete, isFalse);
+        expect(outcome.failures.keys, [SendDestination.campfire]);
+        expect(outcome.errorMessage, contains('Campfire Notes'));
+      },
+    );
 
     test('treats an invalid send URL as not configured', () async {
       final outcome = await sender.send(

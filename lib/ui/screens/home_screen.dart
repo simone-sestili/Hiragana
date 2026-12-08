@@ -605,9 +605,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) => _TranscriptionResultSheet(
-        transcription: transcription,
-      ),
+      builder: (context) =>
+          _TranscriptionResultSheet(transcription: transcription),
     );
   }
 

@@ -13,7 +13,9 @@ void main() {
         isTrue,
       );
       expect(
-        CampfireService.isSendUrl(' https://inbox.example/v1/mailboxes/$_id/notes\n'),
+        CampfireService.isSendUrl(
+          ' https://inbox.example/v1/mailboxes/$_id/notes\n',
+        ),
         isTrue,
       );
     });
