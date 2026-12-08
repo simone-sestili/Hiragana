@@ -128,7 +128,9 @@ See the deeper technical documentation:
 - Preserve original text and block version history.
 - Search, rename, favorite, delete, and re-transcribe sessions.
 - Track token usage, estimated cost, and daily activity.
-- Copy the raw transcript or send it to a developer-configured Telegram bot.
+- Copy the raw transcript, or send it to a developer-configured Telegram bot
+  and/or to your own [Campfire Notes](https://github.com/simone-sestili/campfire-notes)
+  Inbox. A tap repeats the last destination; a long press chooses another.
 - Persist sessions locally and optionally mirror them as app-specific JSON
   backups.
 

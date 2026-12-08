@@ -5,6 +5,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'dart:io';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_typography.dart';
+import '../../data/services/campfire_service.dart';
 import '../../domain/entities/app_settings.dart' show AppSettings, AppThemeMode;
 import '../../domain/entities/llm_entities.dart' show LLMProvider;
 import '../../providers/settings_provider.dart';
@@ -36,6 +37,7 @@ class SettingsScreen extends ConsumerWidget {
           // Notifications section
           _buildSectionHeader('Notifications', theme),
           _buildTelegramSettings(settings, ref, theme),
+          _buildCampfireSettings(settings, theme),
 
           // Processing section
           _buildSectionHeader('Processing', theme),
@@ -507,6 +509,25 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 
+  Widget _buildCampfireSettings(AppSettings settings, ThemeData theme) {
+    final configured = CampfireService.isSendUrl(
+      settings.campfireSendUrl ?? '',
+    );
+    return ExpansionTile(
+      leading: const Icon(Icons.local_fire_department_outlined),
+      title: const Text('Campfire Notes'),
+      subtitle: Text(
+        configured ? 'Send URL configured' : 'Not configured',
+        style: TextStyle(
+          color: configured
+              ? AppColors.success
+              : theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
+      children: [_CampfireConfigForm(settings: settings)],
+    );
+  }
+
   Widget _buildAboutTile(ThemeData theme) {
     return ListTile(
       leading: const Icon(Icons.info_outline),
@@ -729,6 +750,72 @@ class _GeminiConfigFormState extends ConsumerState<_GeminiConfigForm> {
           ),
           const SizedBox(height: 16),
         ],
+      ),
+    );
+  }
+}
+
+// ── Campfire Notes configuration form ─────────────────────────────────────
+
+class _CampfireConfigForm extends ConsumerStatefulWidget {
+  const _CampfireConfigForm({required this.settings});
+
+  final AppSettings settings;
+
+  @override
+  ConsumerState<_CampfireConfigForm> createState() =>
+      _CampfireConfigFormState();
+}
+
+class _CampfireConfigFormState extends ConsumerState<_CampfireConfigForm> {
+  late TextEditingController _urlController;
+
+  @override
+  void initState() {
+    super.initState();
+    _urlController = TextEditingController(
+      text: widget.settings.campfireSendUrl ?? '',
+    );
+  }
+
+  @override
+  void didUpdateWidget(_CampfireConfigForm oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.settings.campfireSendUrl != oldWidget.settings.campfireSendUrl &&
+        widget.settings.campfireSendUrl != _urlController.text.trim()) {
+      _urlController.text = widget.settings.campfireSendUrl ?? '';
+    }
+  }
+
+  @override
+  void dispose() {
+    _urlController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final url = widget.settings.campfireSendUrl ?? '';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      child: TextField(
+        controller: _urlController,
+        decoration: InputDecoration(
+          labelText: 'Send URL',
+          helperText:
+              'In VS Code: Campfire Notes → Set Up Inbox… → Copy send URL',
+          helperMaxLines: 2,
+          errorText: url.isNotEmpty && !CampfireService.isSendUrl(url)
+              ? 'Non sembra un send URL di Campfire Notes'
+              : null,
+          prefixIcon: const Icon(Icons.link),
+        ),
+        keyboardType: TextInputType.url,
+        autocorrect: false,
+        enableSuggestions: false,
+        onChanged: (value) {
+          ref.read(settingsProvider.notifier).updateCampfireSendUrl(value);
+        },
       ),
     );
   }

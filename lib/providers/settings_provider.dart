@@ -109,6 +109,16 @@ class SettingsNotifier extends Notifier<AppSettings> {
     _persist();
   }
 
+  void updateCampfireSendUrl(String url) {
+    state = state.copyWith(campfireSendUrl: url.trim());
+    _persist();
+  }
+
+  void updateSendMode(SendMode mode) {
+    state = state.copyWith(sendMode: mode);
+    _persist();
+  }
+
   void loadSettings(AppSettings settings) {
     state = settings;
     _persist();

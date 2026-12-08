@@ -11,6 +11,26 @@ enum AppThemeMode {
   const AppThemeMode(this.displayName);
 }
 
+/// Where the transcription "send" button delivers to. The last one used is
+/// remembered, so a plain tap repeats it.
+enum SendMode {
+  telegram('Telegram', 'Telegram'),
+  campfire('Campfire', 'Campfire Notes'),
+  both('Entrambi', 'Telegram + Campfire Notes');
+
+  /// Short text for the button.
+  final String label;
+
+  /// Full text for the chooser.
+  final String menuLabel;
+  const SendMode(this.label, this.menuLabel);
+
+  static SendMode fromName(String? name) => SendMode.values.firstWhere(
+    (mode) => mode.name == name,
+    orElse: () => SendMode.telegram,
+  );
+}
+
 /// Application settings
 class AppSettings extends Equatable {
   /// Current theme mode
@@ -65,6 +85,13 @@ class AppSettings extends Equatable {
   /// The user must set this from the Settings screen.
   final String? telegramChatId;
 
+  /// Campfire Notes "send URL" (https://…/v1/mailboxes/<id>/notes), shown by
+  /// the Campfire Notes extension. It can only add notes, never read them.
+  final String? campfireSendUrl;
+
+  /// Destination(s) of the send button; the last one used.
+  final SendMode sendMode;
+
   const AppSettings({
     this.themeMode = AppThemeMode.dark,
     this.selectedProvider = 'azure',
@@ -83,6 +110,8 @@ class AppSettings extends Equatable {
     this.keepScreenAwake = true,
     this.highQualityAudio = true,
     this.telegramChatId,
+    this.campfireSendUrl,
+    this.sendMode = SendMode.telegram,
   });
 
   /// Default settings factory
@@ -121,6 +150,8 @@ class AppSettings extends Equatable {
     'keepScreenAwake': keepScreenAwake,
     'highQualityAudio': highQualityAudio,
     'telegramChatId': telegramChatId,
+    'campfireSendUrl': campfireSendUrl,
+    'sendMode': sendMode.name,
   };
 
   /// JSON deserialization
@@ -149,6 +180,8 @@ class AppSettings extends Equatable {
       keepScreenAwake: json['keepScreenAwake'] as bool? ?? true,
       highQualityAudio: json['highQualityAudio'] as bool? ?? true,
       telegramChatId: json['telegramChatId'] as String?,
+      campfireSendUrl: json['campfireSendUrl'] as String?,
+      sendMode: SendMode.fromName(json['sendMode'] as String?),
     );
   }
 
@@ -170,6 +203,8 @@ class AppSettings extends Equatable {
     bool? keepScreenAwake,
     bool? highQualityAudio,
     String? telegramChatId,
+    String? campfireSendUrl,
+    SendMode? sendMode,
   }) {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
@@ -191,6 +226,8 @@ class AppSettings extends Equatable {
       keepScreenAwake: keepScreenAwake ?? this.keepScreenAwake,
       highQualityAudio: highQualityAudio ?? this.highQualityAudio,
       telegramChatId: telegramChatId ?? this.telegramChatId,
+      campfireSendUrl: campfireSendUrl ?? this.campfireSendUrl,
+      sendMode: sendMode ?? this.sendMode,
     );
   }
 
@@ -213,5 +250,7 @@ class AppSettings extends Equatable {
     keepScreenAwake,
     highQualityAudio,
     telegramChatId,
+    campfireSendUrl,
+    sendMode,
   ];
 }

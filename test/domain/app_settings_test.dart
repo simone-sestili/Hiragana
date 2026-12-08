@@ -11,6 +11,8 @@ void main() {
       expect(settings.selectedProvider, 'azure');
       expect(settings.hasConfiguredProvider, isFalse);
       expect(settings.autoSimplify, isTrue);
+      expect(settings.campfireSendUrl, isNull);
+      expect(settings.sendMode, SendMode.telegram);
     });
 
     test('detects configured providers', () {
@@ -45,6 +47,9 @@ void main() {
         keepScreenAwake: false,
         highQualityAudio: false,
         telegramChatId: '123',
+        campfireSendUrl:
+            'https://inbox.example/v1/mailboxes/0123456789abcdef0123456789abcdef/notes',
+        sendMode: SendMode.both,
       );
 
       expect(AppSettings.fromJson(original.toJson()), original);
@@ -54,8 +59,10 @@ void main() {
       final settings = AppSettings.fromJson({
         'themeMode': 'future-theme',
         'simplificationStrength': 99,
+        'sendMode': 'carrier-pigeon',
       });
 
+      expect(settings.sendMode, SendMode.telegram);
       expect(settings.themeMode, AppThemeMode.dark);
       expect(settings.simplificationStrength, SimplificationStrength.moderate);
     });

@@ -202,6 +202,15 @@ Sends the session's transcription content to a user-configured Telegram chat via
 - **Message splitting:** Telegram enforces a 4,096-character limit per message. `TelegramService` splits long content at paragraph boundaries up to this limit.
 - **Error handling:** All errors are swallowed — the service returns `false` on failure but never throws. A Telegram failure never affects the app's main recording/transcription flow.
 
+### Sending to Campfire Notes as well
+
+The same send button can deliver the transcription to the
+[Campfire Notes](https://github.com/simone-sestili/campfire-notes) VS Code
+extension, through the user's own Inbox server (`CampfireService`). A tap
+repeats the last destination; a long press chooses Telegram, Campfire Notes or
+both, and remembers the choice (`AppSettings.sendMode`). Setup and data sent:
+[External Integrations](06-integrations.md#5-campfire-notes-export).
+
 ---
 
 ## 8. App-specific JSON mirrors

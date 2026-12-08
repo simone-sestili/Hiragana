@@ -11,6 +11,7 @@
 | Azure OpenAI chat | Block rewriting | User settings | No |
 | Google Gemini | Block rewriting | User settings | No |
 | Telegram Bot API | Optional transcript export | Build-time developer config + user chat ID | No |
+| Campfire Notes Inbox | Optional transcript export to the VS Code extension | User's send URL | No |
 | Better Stack | Optional remote diagnostics | Build-time developer config | No |
 
 Hiragana has no application backend. Requests go directly from the Android
@@ -90,7 +91,53 @@ Use a restricted bot intended for this integration and rotate it when needed.
 Chat IDs, message previews, transcript content, bot-token prefixes, response
 bodies, and Telegram error descriptions are excluded from remote diagnostics.
 
-## 5. Better Stack developer diagnostics
+## 5. Campfire Notes export
+
+**Implementation:** [`campfire_service.dart`](../lib/data/services/campfire_service.dart)
+
+```text
+POST {sendUrl}      sendUrl = https://<your-server>/v1/mailboxes/<id>/notes
+```
+
+[Campfire Notes](https://github.com/simone-sestili/campfire-notes) is a VS Code
+extension for notes. Its optional Inbox lets any program create a note with one
+HTTP request; the server is a small Cloudflare Worker that the user deploys to
+their own account, and the extension collects the notes from it. The contract
+is Campfire Notes' `docs/inbox-protocol.md`.
+
+The feature is active only when the user pastes the **send URL** shown by
+Campfire Notes (Command Palette → _Set Up Inbox…_ → _Copy send URL_) in
+Settings → Campfire Notes. The URL can add notes but never read them.
+
+Data sent, as JSON:
+
+- `body`: the transcript;
+- `title`: the session title, when there is one (single line, 200 characters);
+- `createdAt`: when the thought was recorded, in UTC;
+- `metadata`: `source: hiragana` and `wordCount`;
+- `idempotencyKey`: the session id, so a retry never creates a second note.
+
+The send URL is stored in the same plaintext preferences as the other
+credentials and is excluded from remote diagnostics, like transcript content.
+
+## 6. Choosing where to send
+
+**Implementation:** [`note_sender.dart`](../lib/data/services/note_sender.dart),
+[`send_note_button.dart`](../lib/ui/widgets/send_note_button.dart)
+
+The send button of the transcript sheets (Home and History) delivers to
+Telegram, Campfire Notes or both, according to `AppSettings.sendMode`.
+
+- **Tap:** send to the destination(s) used last time.
+- **Long press:** choose Telegram, Campfire Notes or both. The choice is
+  remembered and the note is sent right away.
+- **Failure:** the message names the destination that failed. With both
+  selected, a retry sends only to the one that did not receive the note.
+
+A new destination is one `SendDestination` value, one configuration check and
+one `DestinationSend` function in `NoteSender`; the button does not change.
+
+## 7. Better Stack developer diagnostics
 
 **Implementation:** [`betterstack_logger.dart`](../lib/core/logging/betterstack_logger.dart)
 
@@ -137,11 +184,12 @@ Build-time credentials are not secure in a distributed binary. This mode is for
 private developer builds with restricted, rotatable ingestion credentials, not
 general production analytics.
 
-## 6. Failure behaviour
+## 8. Failure behaviour
 
 | Integration | User-visible result | App stability |
 |---|---|---|
 | Azure transcription | Typed transcription failure | Session can move to `failed` |
 | Azure/Gemini rewrite | Typed block-processing failure | Original block remains available |
 | Telegram | Send returns `false` | Main transcription flow remains successful |
+| Campfire Notes | Send returns `false`; the sheet names the failed destination | Main transcription flow remains successful |
 | Better Stack | No user-visible result | All transport failures are ignored |

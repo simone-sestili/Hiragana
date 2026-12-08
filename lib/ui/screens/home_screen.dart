@@ -21,7 +21,7 @@ import '../widgets/microphone_button.dart';
 import '../widgets/undo_toast.dart';
 import '../animations/animations.dart';
 import '../../core/logging/betterstack_logger.dart';
-import '../../data/services/telegram_service.dart';
+import '../widgets/send_note_button.dart';
 
 /// Home screen with the central recording button.
 ///
@@ -601,14 +601,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   }
 
   void _showTranscriptionResult(String transcription) {
-    final chatId = ref.read(settingsProvider).telegramChatId;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) => _TranscriptionResultSheet(
         transcription: transcription,
-        telegramChatId: chatId,
       ),
     );
   }
@@ -849,12 +847,8 @@ class _ActionButton extends StatelessWidget {
 /// matching the style used in the history detail dialog.
 class _TranscriptionResultSheet extends StatefulWidget {
   final String transcription;
-  final String? telegramChatId;
 
-  const _TranscriptionResultSheet({
-    required this.transcription,
-    this.telegramChatId,
-  });
+  const _TranscriptionResultSheet({required this.transcription});
 
   @override
   State<_TranscriptionResultSheet> createState() =>
@@ -865,9 +859,7 @@ class _TranscriptionResultSheetState extends State<_TranscriptionResultSheet>
     with SingleTickerProviderStateMixin {
   late AnimationController _animationController;
   bool _copied = false;
-  bool _sendingTelegram = false;
-  bool _telegramSent = false;
-  String? _telegramError;
+  String? _sendError;
 
   @override
   void initState() {
@@ -896,44 +888,6 @@ class _TranscriptionResultSheetState extends State<_TranscriptionResultSheet>
         Navigator.pop(context);
       }
     });
-  }
-
-  Future<void> _sendToTelegram() async {
-    final chatId = widget.telegramChatId;
-    if (chatId == null || chatId.trim().isEmpty) {
-      setState(
-        () => _telegramError =
-            'Configura il tuo Telegram Chat ID nelle Impostazioni',
-      );
-      return;
-    }
-
-    setState(() {
-      _sendingTelegram = true;
-      _telegramError = null;
-    });
-    HapticFeedback.lightImpact();
-
-    final ok = await TelegramService.sendTranscription(
-      chatId: chatId,
-      transcription: widget.transcription,
-      wordCount: _wordCount,
-      recordedAt: DateTime.now(),
-    );
-
-    if (!mounted) return;
-    setState(() {
-      _sendingTelegram = false;
-      _telegramSent = ok;
-      if (!ok) _telegramError = 'Invio fallito. Controlla la connessione.';
-    });
-
-    if (ok) {
-      HapticFeedback.mediumImpact();
-      Future.delayed(const Duration(milliseconds: 600), () {
-        if (mounted) Navigator.pop(context);
-      });
-    }
   }
 
   int get _wordCount {
@@ -1135,55 +1089,14 @@ class _TranscriptionResultSheetState extends State<_TranscriptionResultSheet>
                             ),
                           ),
                           const SizedBox(width: 12),
-                          // Send to Telegram button
+                          // Send button (Telegram, Campfire Notes or both)
                           Expanded(
-                            child: FilledButton.icon(
-                              onPressed: _sendingTelegram
-                                  ? null
-                                  : _sendToTelegram,
-                              icon: AnimatedSwitcher(
-                                duration: const Duration(milliseconds: 200),
-                                child: _sendingTelegram
-                                    ? const SizedBox(
-                                        width: 18,
-                                        height: 18,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          color: Colors.white,
-                                        ),
-                                      )
-                                    : Icon(
-                                        _telegramSent
-                                            ? Icons.check
-                                            : Icons.send_rounded,
-                                        key: ValueKey(_telegramSent),
-                                      ),
-                              ),
-                              label: AnimatedSwitcher(
-                                duration: const Duration(milliseconds: 200),
-                                child: Text(
-                                  _sendingTelegram
-                                      ? 'Invio...'
-                                      : _telegramSent
-                                      ? 'Inviato!'
-                                      : 'Telegram',
-                                  key: ValueKey(
-                                    _sendingTelegram
-                                        ? 'sending'
-                                        : _telegramSent
-                                        ? 'sent'
-                                        : 'idle',
-                                  ),
-                                ),
-                              ),
-                              style: FilledButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 16,
-                                ),
-                                backgroundColor: _telegramSent
-                                    ? AppColors.success
-                                    : AppColors.primaryLight,
-                              ),
+                            child: SendNoteButton(
+                              transcription: widget.transcription,
+                              wordCount: _wordCount,
+                              onError: (message) =>
+                                  setState(() => _sendError = message),
+                              onSent: () => Navigator.pop(context),
                             ),
                           ),
                         ],
@@ -1191,8 +1104,8 @@ class _TranscriptionResultSheetState extends State<_TranscriptionResultSheet>
                     ),
                   ),
 
-                  // Inline Telegram error (replaces hidden snackbar)
-                  if (_telegramError != null)
+                  // Inline send error (replaces hidden snackbar)
+                  if (_sendError != null)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
                       child: Row(
@@ -1205,7 +1118,7 @@ class _TranscriptionResultSheetState extends State<_TranscriptionResultSheet>
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
-                              _telegramError!,
+                              _sendError!,
                               style: AppTypography.bodySmall.copyWith(
                                 color: AppColors.error,
                               ),

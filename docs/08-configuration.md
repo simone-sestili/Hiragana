@@ -30,6 +30,11 @@ A clean checkout builds and runs without either layer being preconfigured.
 | Azure API version | `azureApiVersion` | empty |
 | Gemini API key | `geminiApiKey` | empty |
 | Telegram chat ID | `telegramChatId` | empty |
+| Campfire Notes send URL | `campfireSendUrl` | empty |
+| Send button destination | `sendMode` | Telegram |
+
+The Campfire Notes send URL can only add notes to the user's own server; like
+the credentials below it is stored in plaintext `SharedPreferences`.
 
 Azure and Gemini credentials are user-owned and sent only to the provider they
 configure. They are currently stored in plaintext `SharedPreferences`. Android

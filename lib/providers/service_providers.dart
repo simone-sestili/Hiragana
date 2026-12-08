@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/llm/llm_manager.dart';
 import '../data/audio/audio_recorder_service.dart';
 import '../data/audio/audio_player_service.dart';
+import '../data/services/note_sender.dart';
 import '../data/services/semantic_segmenter_impl.dart';
 import '../data/storage/local_storage_service.dart';
 import '../data/services/azure_transcription_service.dart';
@@ -47,6 +48,9 @@ final transcriptionServiceProvider = Provider<TranscriptionService>((ref) {
     apiVersion: settings.azureApiVersion,
   );
 });
+
+/// Sends a transcription to Telegram and/or Campfire Notes
+final noteSenderProvider = Provider<NoteSender>((ref) => NoteSender());
 
 /// Semantic segmenter provider
 final semanticSegmenterProvider = Provider<SemanticSegmenter>((ref) {

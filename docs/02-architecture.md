@@ -46,6 +46,7 @@ lib/ui/
 ├── widgets/
 │   ├── microphone_button.dart  ← Animated recording button
 │   ├── semantic_block_card.dart ← Block card with version controls
+│   ├── send_note_button.dart   ← Send button: tap repeats, long press chooses the destination
 │   ├── session_history_card.dart ← Session card in History
 │   ├── statistics_widgets.dart ← StatCard and chart components
 │   ├── section_title.dart      ← Section header widget
@@ -122,6 +123,8 @@ lib/data/
 │   └── llm.dart                    ← Barrel export
 └── services/
     ├── azure_transcription_service.dart ← Azure OpenAI transcription multipart upload
+    ├── campfire_service.dart            ← Campfire Notes Inbox client (static methods)
+    ├── note_sender.dart                 ← Sends a transcription to Telegram and/or Campfire Notes
     ├── semantic_segmenter_impl.dart     ← Splits raw transcription into blocks
     └── telegram_service.dart            ← Telegram Bot API client (static methods)
 ```
@@ -202,7 +205,7 @@ settingsProvider ──watch──► transcriptionServiceProvider ──creates
 | `shared_preferences` | `^2.2.3` | Primary local persistence (all data as JSON strings) |
 | `record` | `^6.2.0` | Audio capture — implements `AudioRecorderService` |
 | `just_audio` | `^0.10.5` | Audio playback — implements `AudioPlayerService` |
-| `dio` | `^5.7.0` | HTTP client for Azure transcription, LLM APIs, Telegram |
+| `dio` | `^5.7.0` | HTTP client for Azure transcription, LLM APIs, Telegram, Campfire Notes |
 | `http` | `^1.6.0` | HTTP client used by `BetterStackLogger` |
 | `path_provider` | `^2.1.5` | Platform-appropriate file system paths |
 | `wakelock_plus` | `^1.2.8` | Keeps screen on during active recording |
