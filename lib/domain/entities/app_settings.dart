@@ -11,24 +11,53 @@ enum AppThemeMode {
   const AppThemeMode(this.displayName);
 }
 
-/// Where the transcription "send" button delivers to. The last one used is
-/// remembered, so a plain tap repeats it.
-enum SendMode {
-  telegram('Telegram', 'Telegram'),
-  campfire('Campfire', 'Campfire Notes'),
-  both('Entrambi', 'Telegram + Campfire Notes');
+/// A computer running Campfire Notes that notes can be sent to: a name the user
+/// picks and the "send URL" the extension shows for it. The URL can only add
+/// notes, never read them.
+class CampfireDestination extends Equatable {
+  final String id;
+  final String alias;
+  final String sendUrl;
 
-  /// Short text for the button.
-  final String label;
+  const CampfireDestination({
+    required this.id,
+    this.alias = '',
+    this.sendUrl = '',
+  });
 
-  /// Full text for the chooser.
-  final String menuLabel;
-  const SendMode(this.label, this.menuLabel);
+  /// What the UI calls it; an unnamed computer is still recognisable.
+  String get displayName => alias.isEmpty ? 'Campfire Notes' : alias;
 
-  static SendMode fromName(String? name) => SendMode.values.firstWhere(
-    (mode) => mode.name == name,
-    orElse: () => SendMode.telegram,
-  );
+  CampfireDestination copyWith({String? alias, String? sendUrl}) =>
+      CampfireDestination(
+        id: id,
+        alias: alias ?? this.alias,
+        sendUrl: sendUrl ?? this.sendUrl,
+      );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'alias': alias,
+    'sendUrl': sendUrl,
+  };
+
+  factory CampfireDestination.fromJson(Map<String, dynamic> json) =>
+      CampfireDestination(
+        id: json['id'] as String,
+        alias: json['alias'] as String? ?? '',
+        sendUrl: json['sendUrl'] as String? ?? '',
+      );
+
+  @override
+  List<Object?> get props => [id, alias, sendUrl];
+}
+
+/// Values of [AppSettings.sendTarget] other than a [CampfireDestination] id.
+abstract final class SendTarget {
+  static const telegram = 'telegram';
+
+  /// Telegram and every Campfire Notes computer.
+  static const all = 'all';
 }
 
 /// Application settings
@@ -85,12 +114,12 @@ class AppSettings extends Equatable {
   /// The user must set this from the Settings screen.
   final String? telegramChatId;
 
-  /// Campfire Notes "send URL" (`https://…/v1/mailboxes/<id>/notes`), shown by
-  /// the Campfire Notes extension. It can only add notes, never read them.
-  final String? campfireSendUrl;
+  /// The computers running Campfire Notes, one send URL each.
+  final List<CampfireDestination> campfireDestinations;
 
-  /// Destination(s) of the send button; the last one used.
-  final SendMode sendMode;
+  /// Where the send button delivers, as the last one used: a [SendTarget] or
+  /// the id of a [CampfireDestination]. Read it through [activeSendTarget].
+  final String sendTarget;
 
   const AppSettings({
     this.themeMode = AppThemeMode.dark,
@@ -110,8 +139,8 @@ class AppSettings extends Equatable {
     this.keepScreenAwake = true,
     this.highQualityAudio = true,
     this.telegramChatId,
-    this.campfireSendUrl,
-    this.sendMode = SendMode.telegram,
+    this.campfireDestinations = const [],
+    this.sendTarget = SendTarget.telegram,
   });
 
   /// Default settings factory
@@ -130,6 +159,15 @@ class AppSettings extends Equatable {
 
   /// Whether any provider is configured
   bool get hasConfiguredProvider => isAzureConfigured || isGeminiConfigured;
+
+  /// [sendTarget], or Telegram once the computer it named has been removed.
+  String get activeSendTarget {
+    final known =
+        sendTarget == SendTarget.telegram ||
+        (sendTarget == SendTarget.all && campfireDestinations.isNotEmpty) ||
+        campfireDestinations.any((d) => d.id == sendTarget);
+    return known ? sendTarget : SendTarget.telegram;
+  }
 
   /// JSON serialization
   Map<String, dynamic> toJson() => {
@@ -150,12 +188,13 @@ class AppSettings extends Equatable {
     'keepScreenAwake': keepScreenAwake,
     'highQualityAudio': highQualityAudio,
     'telegramChatId': telegramChatId,
-    'campfireSendUrl': campfireSendUrl,
-    'sendMode': sendMode.name,
+    'campfireDestinations': [for (final d in campfireDestinations) d.toJson()],
+    'sendTarget': sendTarget,
   };
 
   /// JSON deserialization
   factory AppSettings.fromJson(Map<String, dynamic> json) {
+    final destinations = _destinationsFromJson(json);
     return AppSettings(
       themeMode: AppThemeMode.values.firstWhere(
         (e) => e.name == json['themeMode'],
@@ -180,9 +219,49 @@ class AppSettings extends Equatable {
       keepScreenAwake: json['keepScreenAwake'] as bool? ?? true,
       highQualityAudio: json['highQualityAudio'] as bool? ?? true,
       telegramChatId: json['telegramChatId'] as String?,
-      campfireSendUrl: json['campfireSendUrl'] as String?,
-      sendMode: SendMode.fromName(json['sendMode'] as String?),
+      campfireDestinations: destinations,
+      sendTarget: _sendTargetFromJson(json, destinations),
     );
+  }
+
+  static const _legacyDestinationId = 'default';
+
+  static List<CampfireDestination> _destinationsFromJson(
+    Map<String, dynamic> json,
+  ) {
+    final stored = json['campfireDestinations'];
+    if (stored is List) {
+      return [
+        for (final item in stored)
+          if (item is Map<String, dynamic> && item['id'] is String)
+            CampfireDestination.fromJson(item),
+      ];
+    }
+    // Settings saved before several computers were supported held one URL.
+    final legacyUrl = (json['campfireSendUrl'] as String?)?.trim() ?? '';
+    return legacyUrl.isEmpty
+        ? const []
+        : [
+            CampfireDestination(
+              id: _legacyDestinationId,
+              alias: 'Campfire Notes',
+              sendUrl: legacyUrl,
+            ),
+          ];
+  }
+
+  static String _sendTargetFromJson(
+    Map<String, dynamic> json,
+    List<CampfireDestination> destinations,
+  ) {
+    final target = json['sendTarget'];
+    if (target is String) return target;
+    // The legacy `sendMode` was telegram, campfire or both.
+    return switch (json['sendMode']) {
+      'campfire' when destinations.isNotEmpty => destinations.first.id,
+      'both' => SendTarget.all,
+      _ => SendTarget.telegram,
+    };
   }
 
   AppSettings copyWith({
@@ -203,8 +282,8 @@ class AppSettings extends Equatable {
     bool? keepScreenAwake,
     bool? highQualityAudio,
     String? telegramChatId,
-    String? campfireSendUrl,
-    SendMode? sendMode,
+    List<CampfireDestination>? campfireDestinations,
+    String? sendTarget,
   }) {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
@@ -226,8 +305,8 @@ class AppSettings extends Equatable {
       keepScreenAwake: keepScreenAwake ?? this.keepScreenAwake,
       highQualityAudio: highQualityAudio ?? this.highQualityAudio,
       telegramChatId: telegramChatId ?? this.telegramChatId,
-      campfireSendUrl: campfireSendUrl ?? this.campfireSendUrl,
-      sendMode: sendMode ?? this.sendMode,
+      campfireDestinations: campfireDestinations ?? this.campfireDestinations,
+      sendTarget: sendTarget ?? this.sendTarget,
     );
   }
 
@@ -250,7 +329,7 @@ class AppSettings extends Equatable {
     keepScreenAwake,
     highQualityAudio,
     telegramChatId,
-    campfireSendUrl,
-    sendMode,
+    campfireDestinations,
+    sendTarget,
   ];
 }

@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
 import '../domain/entities/app_settings.dart';
 import '../domain/entities/llm_entities.dart'; // Import llm_entities.dart for SimplificationStrength enum
 import 'service_providers.dart';
@@ -109,13 +110,40 @@ class SettingsNotifier extends Notifier<AppSettings> {
     _persist();
   }
 
-  void updateCampfireSendUrl(String url) {
-    state = state.copyWith(campfireSendUrl: url.trim());
+  void addCampfireDestination() {
+    state = state.copyWith(
+      campfireDestinations: [
+        ...state.campfireDestinations,
+        CampfireDestination(id: const Uuid().v4()),
+      ],
+    );
     _persist();
   }
 
-  void updateSendMode(SendMode mode) {
-    state = state.copyWith(sendMode: mode);
+  void updateCampfireDestination(String id, {String? alias, String? sendUrl}) {
+    state = state.copyWith(
+      campfireDestinations: [
+        for (final d in state.campfireDestinations)
+          d.id == id
+              ? d.copyWith(alias: alias?.trim(), sendUrl: sendUrl?.trim())
+              : d,
+      ],
+    );
+    _persist();
+  }
+
+  void removeCampfireDestination(String id) {
+    state = state.copyWith(
+      campfireDestinations: [
+        for (final d in state.campfireDestinations)
+          if (d.id != id) d,
+      ],
+    );
+    _persist();
+  }
+
+  void updateSendTarget(String target) {
+    state = state.copyWith(sendTarget: target);
     _persist();
   }
 

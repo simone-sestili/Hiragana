@@ -207,8 +207,9 @@ Sends the session's transcription content to a user-configured Telegram chat via
 The same send button can deliver the transcription to the
 [Campfire Notes](https://github.com/simone-sestili/campfire-notes) VS Code
 extension, through the user's own Inbox server (`CampfireService`). A tap
-repeats the last destination; a long press chooses Telegram, Campfire Notes or
-both, and remembers the choice (`AppSettings.sendMode`). Setup and data sent:
+repeats the last destination; a long press chooses Telegram, one of the user's
+computers (each has its own name and send URL) or all of them, and remembers
+the choice (`AppSettings.sendTarget`). Setup and data sent:
 [External Integrations](06-integrations.md#5-campfire-notes-export).
 
 ---

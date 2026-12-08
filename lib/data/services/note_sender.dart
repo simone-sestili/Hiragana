@@ -2,9 +2,6 @@ import '../../domain/entities/app_settings.dart';
 import 'campfire_service.dart';
 import 'telegram_service.dart';
 
-/// A place a transcription can be sent to.
-enum SendDestination { telegram, campfire }
-
 /// Everything a destination may need to deliver one transcription.
 class OutgoingNote {
   final String transcription;
@@ -25,9 +22,10 @@ class OutgoingNote {
 }
 
 /// What happened to one send: where it arrived and why it did not elsewhere.
+/// A destination is [SendTarget.telegram] or a Campfire Notes computer's id.
 class SendOutcome {
-  final Set<SendDestination> delivered;
-  final Map<SendDestination, String> failures;
+  final Set<String> delivered;
+  final Map<String, String> failures;
 
   const SendOutcome({this.delivered = const {}, this.failures = const {}});
 
@@ -37,78 +35,80 @@ class SendOutcome {
   String? get errorMessage => isComplete ? null : failures.values.join('\n');
 }
 
-/// Delivers one note to one destination; returns whether it arrived.
-typedef DestinationSend =
+/// Delivers one note to Telegram; returns whether it arrived.
+typedef TelegramSend =
     Future<bool> Function(OutgoingNote note, AppSettings settings);
 
-/// Sends a transcription to the destinations of a [SendMode].
+/// Delivers one note to one Campfire Notes computer; true if it arrived.
+typedef CampfireSend =
+    Future<bool> Function(OutgoingNote note, CampfireDestination destination);
+
+/// Sends a transcription to the destinations a send target stands for.
 ///
-/// Each destination is a [DestinationSend], so a new one is a new enum value,
-/// a configuration check and a function; the UI does not change. Failures are
-/// reported per destination so a retry can skip the ones that already worked.
+/// Failures are reported per destination so a retry can skip the ones that
+/// already worked.
 class NoteSender {
-  NoteSender({DestinationSend? telegram, DestinationSend? campfire})
-    : _senders = {
-        SendDestination.telegram: telegram ?? _sendToTelegram,
-        SendDestination.campfire: campfire ?? _sendToCampfire,
-      };
+  NoteSender({TelegramSend? telegram, CampfireSend? campfire})
+    : _telegram = telegram ?? _sendToTelegram,
+      _campfire = campfire ?? _sendToCampfire;
 
-  final Map<SendDestination, DestinationSend> _senders;
+  final TelegramSend _telegram;
+  final CampfireSend _campfire;
 
-  static Set<SendDestination> destinationsFor(SendMode mode) => switch (mode) {
-    SendMode.telegram => {SendDestination.telegram},
-    SendMode.campfire => {SendDestination.campfire},
-    SendMode.both => {SendDestination.telegram, SendDestination.campfire},
-  };
+  /// The destinations [target] stands for, in sending order: Telegram first.
+  static List<String> destinationsFor(String target, AppSettings settings) =>
+      target == SendTarget.all
+      ? [
+          SendTarget.telegram,
+          for (final d in settings.campfireDestinations) d.id,
+        ]
+      : [target];
 
-  static bool isConfigured(SendDestination destination, AppSettings settings) =>
-      switch (destination) {
-        SendDestination.telegram =>
-          settings.telegramChatId?.trim().isNotEmpty ?? false,
-        SendDestination.campfire => CampfireService.isSendUrl(
-          settings.campfireSendUrl ?? '',
-        ),
-      };
+  /// Null once the note arrived, otherwise the message to show the user.
+  Future<String?> _deliver(
+    String destination,
+    OutgoingNote note,
+    AppSettings settings,
+  ) async {
+    if (destination == SendTarget.telegram) {
+      if (settings.telegramChatId?.trim().isEmpty ?? true) {
+        return 'Configura il tuo Telegram Chat ID nelle Impostazioni';
+      }
+      return await _telegram(note, settings)
+          ? null
+          : 'Invio a Telegram fallito. Controlla la connessione.';
+    }
 
-  static String _notConfiguredMessage(SendDestination destination) =>
-      switch (destination) {
-        SendDestination.telegram =>
-          'Configura il tuo Telegram Chat ID nelle Impostazioni',
-        SendDestination.campfire =>
-          'Configura il send URL di Campfire Notes nelle Impostazioni',
-      };
+    final computer = settings.campfireDestinations
+        .where((d) => d.id == destination)
+        .firstOrNull;
+    final name = computer?.displayName ?? 'Campfire Notes';
+    if (computer == null || !CampfireService.isSendUrl(computer.sendUrl)) {
+      return 'Configura il send URL di "$name" nelle Impostazioni';
+    }
+    return await _campfire(note, computer)
+        ? null
+        : 'Invio a "$name" fallito. Controlla la connessione e il send URL.';
+  }
 
-  static String _failedMessage(
-    SendDestination destination,
-  ) => switch (destination) {
-    SendDestination.telegram =>
-      'Invio a Telegram fallito. Controlla la connessione.',
-    SendDestination.campfire =>
-      'Invio a Campfire Notes fallito. Controlla la connessione e il send URL.',
-  };
-
-  /// Sends [note] to every destination of [mode] that is not in
+  /// Sends [note] to every destination of [target] that is not in
   /// [alreadyDelivered] (the result of a previous, partly failed attempt).
   Future<SendOutcome> send(
     OutgoingNote note,
     AppSettings settings,
-    SendMode mode, {
-    Set<SendDestination> alreadyDelivered = const {},
+    String target, {
+    Set<String> alreadyDelivered = const {},
   }) async {
     final delivered = {...alreadyDelivered};
-    final failures = <SendDestination, String>{};
+    final failures = <String, String>{};
 
-    for (final destination in destinationsFor(mode)) {
+    for (final destination in destinationsFor(target, settings)) {
       if (delivered.contains(destination)) continue;
-      if (!isConfigured(destination, settings)) {
-        failures[destination] = _notConfiguredMessage(destination);
-        continue;
-      }
-      final ok = await _senders[destination]!(note, settings);
-      if (ok) {
+      final failure = await _deliver(destination, note, settings);
+      if (failure == null) {
         delivered.add(destination);
       } else {
-        failures[destination] = _failedMessage(destination);
+        failures[destination] = failure;
       }
     }
     return SendOutcome(delivered: delivered, failures: failures);
@@ -125,9 +125,9 @@ Future<bool> _sendToTelegram(OutgoingNote note, AppSettings settings) {
   );
 }
 
-Future<bool> _sendToCampfire(OutgoingNote note, AppSettings settings) {
+Future<bool> _sendToCampfire(OutgoingNote note, CampfireDestination computer) {
   return CampfireService.sendNote(
-    sendUrl: settings.campfireSendUrl!,
+    sendUrl: computer.sendUrl,
     transcription: note.transcription,
     title: note.title,
     wordCount: note.wordCount,

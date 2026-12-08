@@ -11,8 +11,8 @@ import '../../providers/settings_provider.dart';
 /// The "send" button of the transcription sheets.
 ///
 /// A tap sends to the destination(s) used last time; a long press opens a menu
-/// to pick others (Telegram, Campfire Notes or both) and sends right away. The
-/// last choice is remembered in the settings.
+/// to pick others (Telegram, one Campfire Notes computer or all) and sends
+/// right away. The last choice is remembered in the settings.
 class SendNoteButton extends ConsumerStatefulWidget {
   const SendNoteButton({
     super.key,
@@ -45,14 +45,30 @@ class SendNoteButton extends ConsumerStatefulWidget {
   ConsumerState<SendNoteButton> createState() => _SendNoteButtonState();
 }
 
+/// What the button and the long-press menu offer: Telegram, each computer, then
+/// everything. [detail] is shown in the menu only.
+List<({String target, String label, String? detail})> _options(
+  AppSettings settings,
+) => [
+  (target: SendTarget.telegram, label: 'Telegram', detail: null),
+  for (final d in settings.campfireDestinations)
+    (target: d.id, label: d.displayName, detail: null),
+  if (settings.campfireDestinations.isNotEmpty)
+    (
+      target: SendTarget.all,
+      label: 'Tutti',
+      detail: 'Telegram + ogni computer',
+    ),
+];
+
 class _SendNoteButtonState extends ConsumerState<SendNoteButton> {
   /// Reused by every retry so the Campfire Notes server never creates two notes.
   late final String _idempotencyKey = widget.sessionId ?? const Uuid().v4();
-  Set<SendDestination> _delivered = {};
+  Set<String> _delivered = {};
   bool _sending = false;
   bool _sent = false;
 
-  Future<void> _send(SendMode mode) async {
+  Future<void> _send(String target) async {
     setState(() => _sending = true);
     widget.onError(null);
     HapticFeedback.lightImpact();
@@ -68,7 +84,7 @@ class _SendNoteButtonState extends ConsumerState<SendNoteButton> {
             idempotencyKey: _idempotencyKey,
           ),
           ref.read(settingsProvider),
-          mode,
+          target,
           alreadyDelivered: _delivered,
         );
 
@@ -89,19 +105,24 @@ class _SendNoteButtonState extends ConsumerState<SendNoteButton> {
   }
 
   Future<void> _chooseDestination() async {
-    final current = ref.read(settingsProvider).sendMode;
-    final chosen = await showModalBottomSheet<SendMode>(
+    final settings = ref.read(settingsProvider);
+    final current = settings.activeSendTarget;
+    final chosen = await showModalBottomSheet<String>(
       context: context,
       builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+        // Scrolls when there are many computers.
+        child: ListView(
+          shrinkWrap: true,
           children: [
-            for (final mode in SendMode.values)
+            for (final option in _options(settings))
               ListTile(
                 leading: const Icon(Icons.send_rounded),
-                title: Text(mode.menuLabel),
-                trailing: mode == current ? const Icon(Icons.check) : null,
-                onTap: () => Navigator.pop(context, mode),
+                title: Text(option.label),
+                subtitle: option.detail == null ? null : Text(option.detail!),
+                trailing: option.target == current
+                    ? const Icon(Icons.check)
+                    : null,
+                onTap: () => Navigator.pop(context, option.target),
               ),
           ],
         ),
@@ -109,7 +130,7 @@ class _SendNoteButtonState extends ConsumerState<SendNoteButton> {
     );
     if (chosen == null || !mounted || _sending) return;
 
-    ref.read(settingsProvider.notifier).updateSendMode(chosen);
+    ref.read(settingsProvider.notifier).updateSendTarget(chosen);
     // A different choice starts over; what was delivered before no longer counts.
     setState(() {
       _delivered = {};
@@ -120,10 +141,13 @@ class _SendNoteButtonState extends ConsumerState<SendNoteButton> {
 
   @override
   Widget build(BuildContext context) {
-    final mode = ref.watch(settingsProvider.select((s) => s.sendMode));
+    final settings = ref.watch(settingsProvider);
+    final target = settings.activeSendTarget;
+    final options = _options(settings);
+    final label = options.firstWhere((o) => o.target == target).label;
 
     return FilledButton.icon(
-      onPressed: _sending ? null : () => _send(mode),
+      onPressed: _sending ? null : () => _send(target),
       onLongPress: _sending ? null : _chooseDestination,
       icon: AnimatedSwitcher(
         duration: const Duration(milliseconds: 200),
@@ -149,10 +173,10 @@ class _SendNoteButtonState extends ConsumerState<SendNoteButton> {
             ? const Text('Inviato!', key: ValueKey('sent'))
             // The arrow hints that a long press offers more destinations.
             : Row(
-                key: ValueKey('idle-${mode.name}'),
+                key: ValueKey('idle-$target'),
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Flexible(child: Text(mode.label)),
+                  Flexible(child: Text(label)),
                   const Icon(Icons.arrow_drop_down, size: 20),
                 ],
               ),

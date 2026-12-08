@@ -8,7 +8,8 @@ import 'dart:io';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_typography.dart';
 import '../../data/services/campfire_service.dart';
-import '../../domain/entities/app_settings.dart' show AppSettings, AppThemeMode;
+import '../../domain/entities/app_settings.dart'
+    show AppSettings, AppThemeMode, CampfireDestination;
 import '../../domain/entities/llm_entities.dart' show LLMProvider;
 import '../../providers/settings_provider.dart';
 
@@ -602,16 +603,16 @@ class SettingsScreen extends ConsumerWidget {
   }
 
   Widget _buildCampfireSettings(AppSettings settings, ThemeData theme) {
-    final configured = CampfireService.isSendUrl(
-      settings.campfireSendUrl ?? '',
-    );
+    final configured = settings.campfireDestinations
+        .where((d) => CampfireService.isSendUrl(d.sendUrl))
+        .length;
     return ExpansionTile(
       leading: const Icon(Icons.local_fire_department_outlined),
       title: const Text('Campfire Notes'),
       subtitle: Text(
-        configured ? 'Send URL configured' : 'Not configured',
+        configured > 0 ? '$configured computer configured' : 'Not configured',
         style: TextStyle(
-          color: configured
+          color: configured > 0
               ? AppColors.success
               : theme.colorScheme.onSurfaceVariant,
         ),
@@ -852,67 +853,128 @@ class _GeminiConfigFormState extends ConsumerState<_GeminiConfigForm> {
 
 // ── Campfire Notes configuration form ─────────────────────────────────────
 
-class _CampfireConfigForm extends ConsumerStatefulWidget {
+/// One entry per computer, as each VS Code installation has its own send URL.
+class _CampfireConfigForm extends ConsumerWidget {
   const _CampfireConfigForm({required this.settings});
 
   final AppSettings settings;
 
   @override
-  ConsumerState<_CampfireConfigForm> createState() =>
-      _CampfireConfigFormState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final notifier = ref.read(settingsProvider.notifier);
+    return Padding(
+      padding: _kFormPadding,
+      child: Column(
+        children: [
+          for (final destination in settings.campfireDestinations)
+            _CampfireDestinationForm(
+              key: ValueKey(destination.id),
+              destination: destination,
+            ),
+          TextButton.icon(
+            onPressed: notifier.addCampfireDestination,
+            icon: const Icon(Icons.add),
+            label: const Text('Aggiungi computer'),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
-class _CampfireConfigFormState extends ConsumerState<_CampfireConfigForm> {
+class _CampfireDestinationForm extends ConsumerStatefulWidget {
+  const _CampfireDestinationForm({super.key, required this.destination});
+
+  final CampfireDestination destination;
+
+  @override
+  ConsumerState<_CampfireDestinationForm> createState() =>
+      _CampfireDestinationFormState();
+}
+
+class _CampfireDestinationFormState
+    extends ConsumerState<_CampfireDestinationForm> {
+  late TextEditingController _aliasController;
   late TextEditingController _urlController;
 
   @override
   void initState() {
     super.initState();
-    _urlController = TextEditingController(
-      text: widget.settings.campfireSendUrl ?? '',
-    );
+    _aliasController = TextEditingController(text: widget.destination.alias);
+    _urlController = TextEditingController(text: widget.destination.sendUrl);
   }
 
   @override
-  void didUpdateWidget(_CampfireConfigForm oldWidget) {
+  void didUpdateWidget(_CampfireDestinationForm oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.settings.campfireSendUrl != oldWidget.settings.campfireSendUrl &&
-        widget.settings.campfireSendUrl != _urlController.text.trim()) {
-      _urlController.text = widget.settings.campfireSendUrl ?? '';
+    if (widget.destination.alias != _aliasController.text.trim()) {
+      _aliasController.text = widget.destination.alias;
+    }
+    if (widget.destination.sendUrl != _urlController.text.trim()) {
+      _urlController.text = widget.destination.sendUrl;
     }
   }
 
   @override
   void dispose() {
+    _aliasController.dispose();
     _urlController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final url = widget.settings.campfireSendUrl ?? '';
+    final id = widget.destination.id;
+    final notifier = ref.read(settingsProvider.notifier);
+    final url = widget.destination.sendUrl;
     return Padding(
-      padding: _kFormPadding,
-      child: TextField(
-        controller: _urlController,
-        decoration: InputDecoration(
-          labelText: 'Send URL',
-          helperText:
-              'In VS Code: Campfire Notes → Set Up Inbox… → Copy send URL',
-          helperMaxLines: 2,
-          errorText: url.isNotEmpty && !CampfireService.isSendUrl(url)
-              ? 'Non sembra un send URL di Campfire Notes'
-              : null,
-          prefixIcon: const Icon(Icons.link),
-        ),
-        keyboardType: TextInputType.url,
-        minLines: 1,
-        maxLines: _kMaxFieldLines,
-        autocorrect: false,
-        enableSuggestions: false,
-        onChanged: (value) {
-          ref.read(settingsProvider.notifier).updateCampfireSendUrl(value);
-        },
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _aliasController,
+                  decoration: const InputDecoration(
+                    labelText: 'Nome del computer',
+                    helperText: 'e.g., PC casa',
+                    prefixIcon: Icon(Icons.computer),
+                  ),
+                  onChanged: (value) =>
+                      notifier.updateCampfireDestination(id, alias: value),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Rimuovi',
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () => notifier.removeCampfireDestination(id),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _urlController,
+            decoration: InputDecoration(
+              labelText: 'Send URL',
+              helperText:
+                  'In VS Code: Campfire Notes → Set Up Inbox… → Copy send URL',
+              helperMaxLines: 2,
+              errorText: url.isNotEmpty && !CampfireService.isSendUrl(url)
+                  ? 'Non sembra un send URL di Campfire Notes'
+                  : null,
+              prefixIcon: const Icon(Icons.link),
+            ),
+            keyboardType: TextInputType.url,
+            minLines: 1,
+            maxLines: _kMaxFieldLines,
+            autocorrect: false,
+            enableSuggestions: false,
+            onChanged: (value) =>
+                notifier.updateCampfireDestination(id, sendUrl: value),
+          ),
+        ],
       ),
     );
   }

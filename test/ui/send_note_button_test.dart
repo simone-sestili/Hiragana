@@ -10,20 +10,31 @@ import 'package:hiragana/providers/settings_provider.dart';
 import 'package:hiragana/ui/widgets/send_note_button.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const _sendUrl =
-    'https://inbox.example/v1/mailboxes/0123456789abcdef0123456789abcdef/notes';
+const _home = CampfireDestination(
+  id: 'home',
+  alias: 'PC casa',
+  sendUrl:
+      'https://inbox.example/v1/mailboxes/0123456789abcdef0123456789abcdef/notes',
+);
+
+const _work = CampfireDestination(
+  id: 'work',
+  alias: 'PC lavoro',
+  sendUrl:
+      'https://inbox.example/v1/mailboxes/fedcba9876543210fedcba9876543210/notes',
+);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late List<SendDestination> calls;
-  late bool campfireWorks;
+  late List<String> calls;
+  late Set<String> failing;
   late List<String?> errors;
   late int sentCount;
 
   setUp(() {
     calls = [];
-    campfireWorks = true;
+    failing = {};
     errors = [];
     sentCount = 0;
     // Haptic feedback goes through the platform channel.
@@ -52,12 +63,12 @@ void main() {
           noteSenderProvider.overrideWithValue(
             NoteSender(
               telegram: (note, s) async {
-                calls.add(SendDestination.telegram);
+                calls.add(SendTarget.telegram);
                 return true;
               },
-              campfire: (note, s) async {
-                calls.add(SendDestination.campfire);
-                return campfireWorks;
+              campfire: (note, destination) async {
+                calls.add(destination.id);
+                return !failing.contains(destination.id);
               },
             ),
           ),
@@ -86,23 +97,23 @@ void main() {
 
   const configured = AppSettings(
     telegramChatId: '42',
-    campfireSendUrl: _sendUrl,
+    campfireDestinations: [_home, _work],
   );
 
-  testWidgets('a tap repeats the last used destination', (tester) async {
-    await pumpButton(tester, configured.copyWith(sendMode: SendMode.campfire));
-    expect(find.text('Campfire'), findsOneWidget);
+  testWidgets('a tap repeats the last used computer', (tester) async {
+    await pumpButton(tester, configured.copyWith(sendTarget: 'work'));
+    expect(find.text('PC lavoro'), findsOneWidget);
 
     await tester.tap(find.byType(FilledButton));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
 
-    expect(calls, [SendDestination.campfire]);
+    expect(calls, ['work']);
     expect(sentCount, 1);
     expect(errors.last, isNull);
   });
 
-  testWidgets('a long press chooses a destination, sends and remembers it', (
+  testWidgets('a long press chooses a computer, sends and remembers it', (
     tester,
   ) async {
     final container = await pumpButton(tester, configured);
@@ -110,36 +121,63 @@ void main() {
 
     await tester.longPress(find.byType(FilledButton));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Telegram + Campfire Notes'));
+    await tester.tap(find.widgetWithText(ListTile, 'PC casa'));
     await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 1));
 
-    expect(calls, [SendDestination.telegram, SendDestination.campfire]);
-    expect(container.read(settingsProvider).sendMode, SendMode.both);
+    expect(calls, ['home']);
+    expect(container.read(settingsProvider).sendTarget, 'home');
     expect(sentCount, 1);
+  });
+
+  testWidgets('"Tutti" sends to Telegram and every computer', (tester) async {
+    final container = await pumpButton(tester, configured);
+
+    await tester.longPress(find.byType(FilledButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'Tutti'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(calls, [SendTarget.telegram, 'home', 'work']);
+    expect(container.read(settingsProvider).sendTarget, SendTarget.all);
+    expect(sentCount, 1);
+  });
+
+  testWidgets('falls back to Telegram when the computer was removed', (
+    tester,
+  ) async {
+    await pumpButton(tester, configured.copyWith(sendTarget: 'gone'));
+    expect(find.text('Telegram'), findsOneWidget);
+
+    await tester.tap(find.byType(FilledButton));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(calls, [SendTarget.telegram]);
   });
 
   testWidgets('shows the failure and sends only the missing part on retry', (
     tester,
   ) async {
-    campfireWorks = false;
-    await pumpButton(tester, configured.copyWith(sendMode: SendMode.both));
+    failing = {'work'};
+    await pumpButton(tester, configured.copyWith(sendTarget: SendTarget.all));
 
     await tester.tap(find.byType(FilledButton));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
 
-    expect(calls, [SendDestination.telegram, SendDestination.campfire]);
-    expect(errors.last, contains('Campfire Notes'));
+    expect(calls, [SendTarget.telegram, 'home', 'work']);
+    expect(errors.last, contains('PC lavoro'));
     expect(sentCount, 0);
 
     calls.clear();
-    campfireWorks = true;
+    failing = {};
     await tester.tap(find.byType(FilledButton));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
 
-    expect(calls, [SendDestination.campfire]);
+    expect(calls, ['work']);
     expect(errors.last, isNull);
     expect(sentCount, 1);
   });

@@ -105,9 +105,11 @@ HTTP request; the server is a small Cloudflare Worker that the user deploys to
 their own account, and the extension collects the notes from it. The contract
 is Campfire Notes' `docs/inbox-protocol.md`.
 
-The feature is active only when the user pastes the **send URL** shown by
-Campfire Notes (Command Palette → _Set Up Inbox…_ → _Copy send URL_) in
-Settings → Campfire Notes. The URL can add notes but never read them.
+The feature is active only when the user adds a computer in Settings → Campfire
+Notes: a name of their choice (_PC casa_, _PC lavoro_) and the **send URL**
+shown by that computer's Campfire Notes (Command Palette → _Set Up Inbox…_ →
+_Copy send URL_). Each VS Code installation has its own URL, so there is one
+entry per computer. The URL can add notes but never read them.
 
 Data sent, as JSON:
 
@@ -117,8 +119,8 @@ Data sent, as JSON:
 - `metadata`: `source: hiragana` and `wordCount`;
 - `idempotencyKey`: the session id, so a retry never creates a second note.
 
-The send URL is stored in the same plaintext preferences as the other
-credentials and is excluded from remote diagnostics, like transcript content.
+The send URLs are stored in the same plaintext preferences as the other
+credentials and are excluded from remote diagnostics, like transcript content.
 
 ## 6. Choosing where to send
 
@@ -126,16 +128,20 @@ credentials and is excluded from remote diagnostics, like transcript content.
 [`send_note_button.dart`](../lib/ui/widgets/send_note_button.dart)
 
 The send button of the transcript sheets (Home and History) delivers to
-Telegram, Campfire Notes or both, according to `AppSettings.sendMode`.
+Telegram, one Campfire Notes computer or all of them, according to
+`AppSettings.sendTarget`.
 
-- **Tap:** send to the destination(s) used last time.
-- **Long press:** choose Telegram, Campfire Notes or both. The choice is
-  remembered and the note is sent right away.
-- **Failure:** the message names the destination that failed. With both
-  selected, a retry sends only to the one that did not receive the note.
+- **Tap:** send to the destination(s) used last time. The button shows its name.
+- **Long press:** choose Telegram, a computer by its name, or _Tutti_ (Telegram
+  and every computer). The choice is remembered and the note is sent right away.
+- **Failure:** the message names the destination that failed (a computer by its
+  name). With several selected, a retry sends only to those that did not
+  receive the note.
+- **Removed computer:** if the remembered target was deleted, the button falls
+  back to Telegram.
 
-A new destination is one `SendDestination` value, one configuration check and
-one `DestinationSend` function in `NoteSender`; the button does not change.
+A destination is `telegram` or the id of a computer. A new kind of destination
+is one function in `NoteSender` and one entry in the button's options.
 
 ## 7. Better Stack developer diagnostics
 

@@ -2,8 +2,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hiragana/data/services/note_sender.dart';
 import 'package:hiragana/domain/entities/app_settings.dart';
 
-const _sendUrl =
-    'https://inbox.example/v1/mailboxes/0123456789abcdef0123456789abcdef/notes';
+const _home = CampfireDestination(
+  id: 'home',
+  alias: 'PC casa',
+  sendUrl:
+      'https://inbox.example/v1/mailboxes/0123456789abcdef0123456789abcdef/notes',
+);
+
+const _work = CampfireDestination(
+  id: 'work',
+  alias: 'PC lavoro',
+  sendUrl:
+      'https://inbox.example/v1/mailboxes/fedcba9876543210fedcba9876543210/notes',
+);
 
 final _note = OutgoingNote(
   transcription: 'ciao',
@@ -14,106 +25,122 @@ final _note = OutgoingNote(
 
 const _configured = AppSettings(
   telegramChatId: '42',
-  campfireSendUrl: _sendUrl,
+  campfireDestinations: [_home, _work],
 );
 
 void main() {
-  late List<SendDestination> calls;
-  late bool telegramWorks;
-  late bool campfireWorks;
+  late List<String> calls;
+  late Set<String> failing;
   late NoteSender sender;
 
   setUp(() {
     calls = [];
-    telegramWorks = true;
-    campfireWorks = true;
+    failing = {};
     sender = NoteSender(
       telegram: (note, settings) async {
-        calls.add(SendDestination.telegram);
-        return telegramWorks;
+        calls.add(SendTarget.telegram);
+        return !failing.contains(SendTarget.telegram);
       },
-      campfire: (note, settings) async {
-        calls.add(SendDestination.campfire);
-        return campfireWorks;
+      campfire: (note, destination) async {
+        calls.add(destination.id);
+        return !failing.contains(destination.id);
       },
     );
   });
 
   group('NoteSender', () {
-    test('sends only where the mode says', () async {
-      final telegram = await sender.send(_note, _configured, SendMode.telegram);
-      final campfire = await sender.send(_note, _configured, SendMode.campfire);
+    test('sends only where the target says', () async {
+      final telegram = await sender.send(
+        _note,
+        _configured,
+        SendTarget.telegram,
+      );
+      final work = await sender.send(_note, _configured, 'work');
 
-      expect(calls, [SendDestination.telegram, SendDestination.campfire]);
-      expect(telegram.delivered, {SendDestination.telegram});
-      expect(campfire.delivered, {SendDestination.campfire});
-      expect(telegram.isComplete && campfire.isComplete, isTrue);
+      expect(calls, [SendTarget.telegram, 'work']);
+      expect(telegram.delivered, {SendTarget.telegram});
+      expect(work.delivered, {'work'});
+      expect(telegram.isComplete && work.isComplete, isTrue);
     });
 
-    test('sends to both destinations in order', () async {
-      final outcome = await sender.send(_note, _configured, SendMode.both);
+    test('sends to Telegram and every computer in order', () async {
+      final outcome = await sender.send(_note, _configured, SendTarget.all);
 
-      expect(calls, [SendDestination.telegram, SendDestination.campfire]);
+      expect(calls, [SendTarget.telegram, 'home', 'work']);
       expect(outcome.isComplete, isTrue);
       expect(outcome.errorMessage, isNull);
     });
 
     test(
-      'reports a destination that is not configured, without sending',
+      'names the computer that is not configured, without sending',
       () async {
         final outcome = await sender.send(
           _note,
-          const AppSettings(telegramChatId: '42'),
-          SendMode.campfire,
+          const AppSettings(
+            campfireDestinations: [
+              CampfireDestination(
+                id: 'home',
+                alias: 'PC casa',
+                sendUrl: 'https://example.com',
+              ),
+            ],
+          ),
+          'home',
         );
 
         expect(calls, isEmpty);
         expect(outcome.isComplete, isFalse);
-        expect(outcome.failures.keys, [SendDestination.campfire]);
-        expect(outcome.errorMessage, contains('Campfire Notes'));
+        expect(outcome.failures.keys, ['home']);
+        expect(outcome.errorMessage, contains('PC casa'));
       },
     );
 
-    test('treats an invalid send URL as not configured', () async {
+    test('reports a computer that was removed', () async {
+      final outcome = await sender.send(_note, _configured, 'gone');
+
+      expect(calls, isEmpty);
+      expect(outcome.failures.keys, ['gone']);
+    });
+
+    test('reports Telegram without a chat ID, without sending', () async {
       final outcome = await sender.send(
         _note,
-        const AppSettings(campfireSendUrl: 'https://example.com'),
-        SendMode.campfire,
+        const AppSettings(),
+        SendTarget.telegram,
       );
 
       expect(calls, isEmpty);
-      expect(outcome.isComplete, isFalse);
+      expect(outcome.failures.keys, [SendTarget.telegram]);
+      expect(outcome.errorMessage, contains('Telegram'));
     });
 
-    test('keeps what arrived when the other destination fails', () async {
-      campfireWorks = false;
+    test('keeps what arrived when one computer fails', () async {
+      failing = {'work'};
 
-      final outcome = await sender.send(_note, _configured, SendMode.both);
+      final outcome = await sender.send(_note, _configured, SendTarget.all);
 
-      expect(outcome.delivered, {SendDestination.telegram});
-      expect(outcome.failures.keys, [SendDestination.campfire]);
+      expect(outcome.delivered, {SendTarget.telegram, 'home'});
+      expect(outcome.failures.keys, ['work']);
+      expect(outcome.errorMessage, contains('PC lavoro'));
       expect(outcome.isComplete, isFalse);
     });
 
     test('a retry skips the destinations that already worked', () async {
-      campfireWorks = false;
-      final first = await sender.send(_note, _configured, SendMode.both);
+      failing = {'work'};
+      final first = await sender.send(_note, _configured, SendTarget.all);
       calls.clear();
-      campfireWorks = true;
+      failing = {};
 
       final retry = await sender.send(
         _note,
         _configured,
-        SendMode.both,
+        SendTarget.all,
         alreadyDelivered: first.delivered,
       );
 
-      expect(calls, [SendDestination.campfire]);
+      expect(calls, ['work']);
       expect(retry.isComplete, isTrue);
-      expect(retry.delivered, {
-        SendDestination.telegram,
-        SendDestination.campfire,
-      });
+      expect(retry.delivered, {SendTarget.telegram, 'home', 'work'});
     });
   });
 }

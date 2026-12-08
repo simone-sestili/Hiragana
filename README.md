@@ -130,7 +130,8 @@ See the deeper technical documentation:
 - Track token usage, estimated cost, and daily activity.
 - Copy the raw transcript, or send it to a developer-configured Telegram bot
   and/or to your own [Campfire Notes](https://github.com/simone-sestili/campfire-notes)
-  Inbox. A tap repeats the last destination; a long press chooses another.
+  Inbox, one named entry per computer. A tap repeats the last destination; a
+  long press chooses another.
 - Persist sessions locally and optionally mirror them as app-specific JSON
   backups.
 

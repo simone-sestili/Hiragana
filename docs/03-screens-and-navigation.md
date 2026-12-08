@@ -257,7 +257,7 @@ All user-configurable settings. Organized in sections.
 |---|---|
 | **Appearance** | Theme selector: System / Dark / Light (segmented button) |
 | **AI Providers** | Provider selector (Azure / Gemini). Azure fields: API key, endpoint URL, deployment name, API version. Gemini fields: API key. |
-| **Notifications** | Telegram chat ID text field. Campfire Notes send URL text field. |
+| **Notifications** | Telegram chat ID text field. Campfire Notes computers: a list of name + send URL pairs, with add and remove. |
 | **Processing** | Simplification strength slider (Light 1 — Strong 3). Auto-simplify toggle. |
 | **Recording** | Storage path selector (via `file_picker`). High quality audio toggle. |
 | **Other** | Haptic feedback toggle. Keep screen awake toggle. |
