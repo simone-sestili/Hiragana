@@ -192,12 +192,14 @@ Aggregate statistics accumulated over all sessions.
 | `geminiEstimatedCost` | `double` | USD for Gemini calls only |
 | `dailyStats` | `List<DailyStatistics>` | Per-day breakdown; keyed by date string |
 | `weeklyStats` | `List<WeeklyStatistics>` | Per-week breakdown |
-| `monthlyStats` | `List<MonthlyStatistics>` | Per-month breakdown |
+| `monthlyStats` | `List<MonthlyStatistics>` | Per-month breakdown, persisted; backs the Stats period filter |
 | `mostUsedMode` | `String?` | Most frequent `RewriteMode` by count |
 | `averageTokensPerMinute` | `double` | totalTokens / totalRecordingTime.inMinutes |
 | `averageWordsPerSession` | `double` | totalWords / totalSessions |
 
 **`DailyStatistics`:** `date` (String, `'YYYY-MM-DD'`), `tokenCount`, `outputTokenCount`, `sessionCount`, `recordingMinutes`.
+
+**`MonthlyStatistics`:** `year`, `month`, `sessions`, `tokens`, `outputTokens`, `azureOutputTokens`, `geminiOutputTokens`, `recordingTimeMs`, `words`, `cost`, `azureCost`, `geminiCost`. Stored under the `monthlyStats` key, added after the first release: files without it load with an empty list.
 
 ---
 

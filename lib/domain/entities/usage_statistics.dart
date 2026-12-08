@@ -102,6 +102,35 @@ class UsageStatistics extends Equatable {
   /// Empty statistics factory
   factory UsageStatistics.empty() => const UsageStatistics();
 
+  /// Statistics limited to one calendar month: totals from [monthlyStats],
+  /// trend points from the days of [dailyStats] that fall in that month.
+  UsageStatistics forMonth(int year, int month) {
+    final m =
+        monthlyStats
+            .where((s) => s.year == year && s.month == month)
+            .firstOrNull ??
+        MonthlyStatistics(year: year, month: month);
+    return UsageStatistics(
+      totalRecordingTime: m.recordingTime,
+      totalSessions: m.sessions,
+      totalWords: m.words,
+      totalTokens: m.tokens,
+      totalOutputTokens: m.outputTokens,
+      azureOutputTokens: m.azureOutputTokens,
+      geminiOutputTokens: m.geminiOutputTokens,
+      totalEstimatedCost: m.cost,
+      azureEstimatedCost: m.azureCost,
+      geminiEstimatedCost: m.geminiCost,
+      dailyStats: dailyStats
+          .where((d) => d.date.year == year && d.date.month == month)
+          .toList(),
+      monthlyStats: [m],
+      averageTokensPerMinute: m.recordingTime.inMinutes > 0
+          ? m.tokens / m.recordingTime.inMinutes
+          : 0,
+    );
+  }
+
   /// Record a token usage event
   UsageStatistics recordUsage(TokenUsageEvent event) {
     final newTokens = event.totalTokens;
@@ -169,6 +198,24 @@ class UsageStatistics extends Equatable {
           }),
         )
         .toList(),
+    'monthlyStats': monthlyStats
+        .map(
+          (m) => ({
+            'year': m.year,
+            'month': m.month,
+            'sessions': m.sessions,
+            'tokens': m.tokens,
+            'outputTokens': m.outputTokens,
+            'azureOutputTokens': m.azureOutputTokens,
+            'geminiOutputTokens': m.geminiOutputTokens,
+            'recordingTimeMs': m.recordingTime.inMilliseconds,
+            'words': m.words,
+            'cost': m.cost,
+            'azureCost': m.azureCost,
+            'geminiCost': m.geminiCost,
+          }),
+        )
+        .toList(),
     'mostUsedMode': mostUsedMode,
     'averageTokensPerMinute': averageTokensPerMinute,
     'averageWordsPerSession': averageWordsPerSession,
@@ -204,6 +251,25 @@ class UsageStatistics extends Equatable {
           ),
           words: map['words'] as int? ?? 0,
           cost: map['cost'] as double? ?? 0.0,
+        );
+      }).toList(),
+      monthlyStats: ((json['monthlyStats'] as List?) ?? []).map((m) {
+        final map = m as Map<String, dynamic>;
+        return MonthlyStatistics(
+          year: map['year'] as int,
+          month: map['month'] as int,
+          sessions: map['sessions'] as int? ?? 0,
+          tokens: map['tokens'] as int? ?? 0,
+          outputTokens: map['outputTokens'] as int? ?? 0,
+          azureOutputTokens: map['azureOutputTokens'] as int? ?? 0,
+          geminiOutputTokens: map['geminiOutputTokens'] as int? ?? 0,
+          recordingTime: Duration(
+            milliseconds: map['recordingTimeMs'] as int? ?? 0,
+          ),
+          words: map['words'] as int? ?? 0,
+          cost: (map['cost'] as num?)?.toDouble() ?? 0.0,
+          azureCost: (map['azureCost'] as num?)?.toDouble() ?? 0.0,
+          geminiCost: (map['geminiCost'] as num?)?.toDouble() ?? 0.0,
         );
       }).toList(),
       mostUsedMode: json['mostUsedMode'] as String?,
@@ -301,18 +367,28 @@ class MonthlyStatistics extends Equatable {
   final int month;
   final int sessions;
   final int tokens;
+  final int outputTokens;
+  final int azureOutputTokens;
+  final int geminiOutputTokens;
   final Duration recordingTime;
   final int words;
   final double cost;
+  final double azureCost;
+  final double geminiCost;
 
   const MonthlyStatistics({
     required this.year,
     required this.month,
     this.sessions = 0,
     this.tokens = 0,
+    this.outputTokens = 0,
+    this.azureOutputTokens = 0,
+    this.geminiOutputTokens = 0,
     this.recordingTime = Duration.zero,
     this.words = 0,
     this.cost = 0.0,
+    this.azureCost = 0.0,
+    this.geminiCost = 0.0,
   });
 
   String get monthName {
@@ -339,9 +415,14 @@ class MonthlyStatistics extends Equatable {
     month,
     sessions,
     tokens,
+    outputTokens,
+    azureOutputTokens,
+    geminiOutputTokens,
     recordingTime,
     words,
     cost,
+    azureCost,
+    geminiCost,
   ];
 }
 

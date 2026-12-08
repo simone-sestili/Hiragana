@@ -64,7 +64,13 @@ class StatisticsNotifier extends Notifier<UsageStatistics> {
         cost: cost,
       ),
       weeklyStats: state.weeklyStats,
-      monthlyStats: state.monthlyStats,
+      monthlyStats: _updateMonthlyStats(
+        state.monthlyStats,
+        provider: provider,
+        tokens: tokens,
+        outputTokens: outputTokens,
+        cost: cost,
+      ),
       mostUsedMode: state.mostUsedMode,
       averageTokensPerMinute: state.totalRecordingTime.inMinutes > 0
           ? (state.totalTokens + tokens) / state.totalRecordingTime.inMinutes
@@ -128,7 +134,16 @@ class StatisticsNotifier extends Notifier<UsageStatistics> {
         cost: cost,
       ),
       weeklyStats: state.weeklyStats,
-      monthlyStats: state.monthlyStats,
+      monthlyStats: _updateMonthlyStats(
+        state.monthlyStats,
+        provider: provider,
+        sessions: 1,
+        words: words,
+        tokens: totalNewTokens,
+        outputTokens: outputTokens,
+        recordingTime: duration,
+        cost: cost,
+      ),
       mostUsedMode: state.mostUsedMode,
       averageTokensPerMinute: newTotalRecordingTime.inMinutes > 0
           ? newTotalTokens / newTotalRecordingTime.inMinutes
@@ -191,6 +206,47 @@ class StatisticsNotifier extends Notifier<UsageStatistics> {
     return updated;
   }
 
+  /// Adds to the current month's totals, which back the period filter.
+  List<MonthlyStatistics> _updateMonthlyStats(
+    List<MonthlyStatistics> current, {
+    required String provider,
+    int sessions = 0,
+    int words = 0,
+    int tokens = 0,
+    int outputTokens = 0,
+    Duration recordingTime = Duration.zero,
+    double cost = 0.0,
+  }) {
+    final now = DateTime.now();
+    final isAzure = provider == 'azure';
+    final isGemini = provider == 'gemini';
+    final index = current.indexWhere(
+      (m) => m.year == now.year && m.month == now.month,
+    );
+    final existing = index >= 0
+        ? current[index]
+        : MonthlyStatistics(year: now.year, month: now.month);
+    final updated = MonthlyStatistics(
+      year: now.year,
+      month: now.month,
+      sessions: existing.sessions + sessions,
+      tokens: existing.tokens + tokens,
+      outputTokens: existing.outputTokens + outputTokens,
+      azureOutputTokens:
+          existing.azureOutputTokens + (isAzure ? outputTokens : 0),
+      geminiOutputTokens:
+          existing.geminiOutputTokens + (isGemini ? outputTokens : 0),
+      recordingTime: existing.recordingTime + recordingTime,
+      words: existing.words + words,
+      cost: existing.cost + cost,
+      azureCost: existing.azureCost + (isAzure ? cost : 0),
+      geminiCost: existing.geminiCost + (isGemini ? cost : 0),
+    );
+    return index >= 0
+        ? ([...current]..[index] = updated)
+        : [...current, updated];
+  }
+
   void _persist() {
     _storage.saveStatistics(state);
   }
@@ -207,6 +263,26 @@ final statisticsProvider =
       StatisticsNotifier.new,
     );
 
+/// Month the Statistics screen is filtered to (first day); null = all time.
+class StatisticsPeriodNotifier extends Notifier<DateTime?> {
+  @override
+  DateTime? build() => null;
+
+  void select(DateTime? month) => state = month;
+}
+
+final statisticsPeriodProvider =
+    NotifierProvider<StatisticsPeriodNotifier, DateTime?>(
+      StatisticsPeriodNotifier.new,
+    );
+
+/// Statistics for the selected period.
+final periodStatisticsProvider = Provider<UsageStatistics>((ref) {
+  final stats = ref.watch(statisticsProvider);
+  final month = ref.watch(statisticsPeriodProvider);
+  return month == null ? stats : stats.forMonth(month.year, month.month);
+});
+
 /// Total tokens used today
 final todayTokensProvider = Provider<int>((ref) {
   final stats = ref.watch(statisticsProvider);
@@ -222,9 +298,9 @@ final todayTokensProvider = Provider<int>((ref) {
   return todayStats.first.tokens;
 });
 
-/// Provider usage breakdown (output tokens)
+/// Provider usage breakdown (output tokens) for the selected period
 final providerBreakdownProvider = Provider<Map<String, double>>((ref) {
-  final stats = ref.watch(statisticsProvider);
+  final stats = ref.watch(periodStatisticsProvider);
   final total = stats.totalOutputTokens;
 
   if (total == 0) {

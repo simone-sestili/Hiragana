@@ -166,7 +166,7 @@ Filtering is performed in the UI layer (`HistoryScreen`) by filtering the list f
 ## 6. Statistics tracking
 
 **Entry point:** [`lib/providers/statistics_providers.dart`](../lib/providers/statistics_providers.dart) — `StatisticsNotifier`  
-**Provider:** `statisticsProvider`, `providerBreakdownProvider`
+**Provider:** `statisticsProvider`, `statisticsPeriodProvider`, `periodStatisticsProvider`, `providerBreakdownProvider`
 
 ### What it does
 
@@ -179,9 +179,13 @@ Accumulates aggregate usage data over the lifetime of the app. Updated after eac
 | LLM rewrite completed | `addTokenUsage(inputTokens, outputTokens, provider, model, cost)` |
 | Session completed | `addSession(session)` — adds duration and word count |
 
-The `DailyStatistics` list is updated on each `addTokenUsage` call. The entry for today's date is created if it doesn't exist; otherwise its counters are incremented.
+Both methods also update the `DailyStatistics` entry for today and the `MonthlyStatistics` entry for the current month, creating it if it doesn't exist. Daily entries are capped at 30 days; monthly entries are kept indefinitely and carry output tokens and cost per provider.
 
-`providerBreakdownProvider` is a derived provider (no state) that computes a `Map<LLMProvider, int>` from `statisticsProvider.state.azureTokens` and `geminiTokens`.
+### Period filter
+
+`statisticsPeriodProvider` holds the month the Stats tab is filtered to (`null` = all time, the default; not persisted). `periodStatisticsProvider` returns the lifetime statistics or `UsageStatistics.forMonth()` for that month, and `providerBreakdownProvider` derives the Azure/Gemini output-token shares from it.
+
+**Limit:** monthly totals only exist from the release that introduced them; earlier usage counts towards "All time" but towards no month.
 
 ---
 

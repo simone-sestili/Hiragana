@@ -220,7 +220,7 @@ Each card shows one `SemanticBlock`:
 
 **File:** [`lib/ui/screens/statistics_screen.dart`](../lib/ui/screens/statistics_screen.dart)
 
-Shows aggregate usage data and cost trends.
+Shows aggregate usage data and cost trends, either for all time or for one month. The subtitle under the title names the period shown.
 
 ### Layout (top to bottom)
 
@@ -236,12 +236,16 @@ Shows aggregate usage data and cost trends.
 
 | Provider | Usage |
 |---|---|
-| `statisticsProvider` | Read for all aggregate stats |
-| `providerBreakdownProvider` | Read for per-provider cost summary |
+| `periodStatisticsProvider` | Read for all stats of the selected period |
+| `statisticsPeriodProvider` | Selected month (`null` = all time) |
+| `statisticsProvider` | Read for the months listed in the period picker |
+| `providerBreakdownProvider` | Read for per-provider output-token split |
 
-### No user interactions
+### User interactions
 
-This screen is read-only. No mutations occur here.
+| Action | Result |
+|---|---|
+| Tap the calendar icon | Bottom sheet listing "All time" and every month with recorded usage, newest first; picking one filters the whole screen |
 
 ---
 

@@ -14,20 +14,32 @@ class StatisticsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final stats = ref.watch(statisticsProvider);
+    final stats = ref.watch(periodStatisticsProvider);
+    final period = ref.watch(statisticsPeriodProvider);
     final providerBreakdown = ref.watch(providerBreakdownProvider);
     final theme = Theme.of(context);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Statistics'),
+        title: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Statistics'),
+            Text(
+              period == null
+                  ? 'All time'
+                  : _monthLabel(period.year, period.month),
+              style: AppTypography.labelMedium.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.calendar_today),
-            onPressed: () {
-              // Show date range picker
-            },
-            tooltip: 'Select date range',
+            onPressed: () => _showPeriodPicker(context, ref),
+            tooltip: 'Select period',
           ),
         ],
       ),
@@ -63,6 +75,41 @@ class StatisticsScreen extends ConsumerWidget {
       ),
     );
   }
+
+  void _showPeriodPicker(BuildContext context, WidgetRef ref) {
+    final months = [
+      ...ref.read(statisticsProvider).monthlyStats,
+    ]..sort((a, b) => (b.year * 12 + b.month).compareTo(a.year * 12 + a.month));
+    final selected = ref.read(statisticsPeriodProvider);
+
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        Widget option(String label, DateTime? value) => ListTile(
+          title: Text(label),
+          trailing: value == selected ? const Icon(Icons.check) : null,
+          onTap: () {
+            ref.read(statisticsPeriodProvider.notifier).select(value);
+            Navigator.pop(sheetContext);
+          },
+        );
+        return SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              option('All time', null),
+              for (final m in months)
+                option(_monthLabel(m.year, m.month), DateTime(m.year, m.month)),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  String _monthLabel(int year, int month) =>
+      '${MonthlyStatistics(year: year, month: month).monthName} $year';
 
   Widget _buildOverviewGrid(UsageStatistics stats) {
     // StatCard has no outer margin: the grid insets itself like the theme's
