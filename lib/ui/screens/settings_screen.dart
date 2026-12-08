@@ -15,6 +15,10 @@ import '../../providers/settings_provider.dart';
 /// the field and would otherwise be clipped by the tile.
 const EdgeInsets _kFormPadding = EdgeInsets.fromLTRB(16, 16, 16, 16);
 
+/// Maximum number of lines a long single-value field (URLs, endpoints) grows to
+/// before it starts scrolling.
+const int _kMaxFieldLines = 4;
+
 /// Settings screen for app configuration.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -645,6 +649,9 @@ class _AzureConfigFormState extends ConsumerState<_AzureConfigForm> {
               labelText: 'Azure OpenAI Endpoint',
               helperText: 'e.g., https://your-resource.openai.azure.com',
             ),
+            keyboardType: TextInputType.url,
+            minLines: 1,
+            maxLines: _kMaxFieldLines,
             onChanged: (value) {
               ref
                   .read(settingsProvider.notifier)
@@ -816,6 +823,8 @@ class _CampfireConfigFormState extends ConsumerState<_CampfireConfigForm> {
           prefixIcon: const Icon(Icons.link),
         ),
         keyboardType: TextInputType.url,
+        minLines: 1,
+        maxLines: _kMaxFieldLines,
         autocorrect: false,
         enableSuggestions: false,
         onChanged: (value) {
