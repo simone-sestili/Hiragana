@@ -273,10 +273,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     ThemeData theme,
     LiveRecordingState recordingState,
   ) {
-    return AnimatedOpacity(
-      opacity: recordingState.isIdle ? 1.0 : 0.0,
+    // Tips fade out and their space collapses to the floating nav bar clearance,
+    // otherwise they push Stop/Delete below the fold of the scroll view.
+    return AnimatedCrossFade(
+      crossFadeState: recordingState.isIdle
+          ? CrossFadeState.showFirst
+          : CrossFadeState.showSecond,
       duration: const Duration(milliseconds: 300),
-      child: Padding(
+      secondChild: const SizedBox(height: 124, width: double.infinity),
+      firstChild: Padding(
         padding: const EdgeInsets.fromLTRB(24, 16, 24, 150),
         child: Column(
           mainAxisSize: MainAxisSize.min,
