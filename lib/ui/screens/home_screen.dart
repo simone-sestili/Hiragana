@@ -664,10 +664,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   Future<void> _handleFileUpload() async {
     try {
-      final result = await FilePicker.platform.pickFiles(type: FileType.audio);
+      final files = await FilePicker.pickFiles(type: FileType.audio);
 
-      if (result == null || result.files.isEmpty) return; // user cancelled
-      final picked = result.files.single;
+      if (files.isEmpty) return; // user cancelled
+      final picked = files.single;
 
       if (picked.path == null) {
         _showErrorSnackBar('Could not access the selected file.');
