@@ -12,7 +12,7 @@
   <a href="https://github.com/simone-sestili/hiragana/actions/workflows/ci.yml"><img src="https://github.com/simone-sestili/hiragana/actions/workflows/ci.yml/badge.svg" alt="Validate"></a>
   <a href="https://github.com/simone-sestili/hiragana/releases"><img src="https://img.shields.io/github/v/release/simone-sestili/hiragana?display_name=tag&sort=semver" alt="GitHub Release"></a>
   <a href="docs/07-permissions-and-platform.md"><img src="https://img.shields.io/badge/platform-Android-3DDC84?logo=android&logoColor=white" alt="Android"></a>
-  <a href="https://flutter.dev"><img src="https://img.shields.io/badge/Flutter-3.38-02569B?logo=flutter&logoColor=white" alt="Flutter 3.38"></a>
+  <a href="https://flutter.dev"><img src="https://img.shields.io/badge/Flutter-3.50-02569B?logo=flutter&logoColor=white" alt="Flutter 3.50"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Portfolio%20Source%20License-lightgrey" alt="Portfolio Source License"></a>
 </p>
 
@@ -138,7 +138,7 @@ See the deeper technical documentation:
 
 ### Requirements
 
-- Flutter `3.38.9` or a compatible stable release
+- Flutter `3.50.2` or a compatible stable release
 - Android SDK and an Android emulator or physical device
 - Android API 24 or newer
 

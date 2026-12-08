@@ -77,7 +77,7 @@ class BlockProcessingNotifier extends Notifier<BlockProcessingState> {
 
       state = state.copyWith(progress: 0.8);
 
-      return result.fold(
+      return await result.fold(
         onSuccess: (response) {
           // Create new version
           final newVersion = BlockVersion(

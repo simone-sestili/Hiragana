@@ -43,7 +43,7 @@ class CampfireService {
         'source': 'hiragana',
         if (wordCount != null) 'wordCount': '$wordCount',
       },
-      if (idempotencyKey != null) 'idempotencyKey': idempotencyKey,
+      'idempotencyKey': ?idempotencyKey,
     };
   }
 

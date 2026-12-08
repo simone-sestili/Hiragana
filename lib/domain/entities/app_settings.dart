@@ -85,7 +85,7 @@ class AppSettings extends Equatable {
   /// The user must set this from the Settings screen.
   final String? telegramChatId;
 
-  /// Campfire Notes "send URL" (https://…/v1/mailboxes/<id>/notes), shown by
+  /// Campfire Notes "send URL" (`https://…/v1/mailboxes/<id>/notes`), shown by
   /// the Campfire Notes extension. It can only add notes, never read them.
   final String? campfireSendUrl;
 
