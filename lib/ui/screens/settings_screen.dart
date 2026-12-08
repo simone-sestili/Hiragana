@@ -10,6 +10,11 @@ import '../../domain/entities/app_settings.dart' show AppSettings, AppThemeMode;
 import '../../domain/entities/llm_entities.dart' show LLMProvider;
 import '../../providers/settings_provider.dart';
 
+/// Padding around the forms inside the settings expansion tiles. The top
+/// inset leaves room for the floating label, which straddles the top edge of
+/// the field and would otherwise be clipped by the tile.
+const EdgeInsets _kFormPadding = EdgeInsets.fromLTRB(16, 16, 16, 16);
+
 /// Settings screen for app configuration.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -631,7 +636,7 @@ class _AzureConfigFormState extends ConsumerState<_AzureConfigForm> {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: _kFormPadding,
       child: Column(
         children: [
           TextField(
@@ -732,7 +737,7 @@ class _GeminiConfigFormState extends ConsumerState<_GeminiConfigForm> {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: _kFormPadding,
       child: Column(
         children: [
           TextField(
@@ -797,7 +802,7 @@ class _CampfireConfigFormState extends ConsumerState<_CampfireConfigForm> {
   Widget build(BuildContext context) {
     final url = widget.settings.campfireSendUrl ?? '';
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      padding: _kFormPadding,
       child: TextField(
         controller: _urlController,
         decoration: InputDecoration(
@@ -863,7 +868,7 @@ class _TelegramConfigFormState extends ConsumerState<_TelegramConfigForm> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      padding: _kFormPadding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
