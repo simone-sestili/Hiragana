@@ -3,6 +3,9 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <!-- Reach user-configured AI providers and optional integrations. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Only requested when the user picks a storage folder outside the app's
+         own directory (Android 11+ blocks writing there otherwise). -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"/>
     <application
         android:label="Hiragana"
         android:name="${applicationName}"

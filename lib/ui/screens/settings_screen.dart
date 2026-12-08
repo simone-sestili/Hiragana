@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'dart:io';
 import '../../core/constants/app_colors.dart';
@@ -18,6 +20,8 @@ const EdgeInsets _kFormPadding = EdgeInsets.fromLTRB(16, 16, 16, 16);
 /// Maximum number of lines a long single-value field (URLs, endpoints) grows to
 /// before it starts scrolling.
 const int _kMaxFieldLines = 4;
+
+enum _StorageChoice { pick, reset }
 
 /// Settings screen for app configuration.
 class SettingsScreen extends ConsumerWidget {
@@ -277,41 +281,120 @@ class SettingsScreen extends ConsumerWidget {
   }
 
   Future<void> _selectStoragePath(WidgetRef ref) async {
-    try {
-      // Get default external storage path
-      Directory? directory;
-      if (Platform.isAndroid) {
-        directory = await getExternalStorageDirectory();
-      } else {
-        directory = await getApplicationDocumentsDirectory();
-      }
+    final settings = ref.read(settingsProvider);
+    final choice = await showDialog<_StorageChoice>(
+      context: ref.context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('Storage Location'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, _StorageChoice.pick),
+            child: const ListTile(
+              leading: Icon(Icons.folder_open),
+              title: Text('Choose folder…'),
+              contentPadding: EdgeInsets.zero,
+            ),
+          ),
+          if (settings.storagePath != null)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(ctx, _StorageChoice.reset),
+              child: const ListTile(
+                leading: Icon(Icons.restore),
+                title: Text('Use default location'),
+                contentPadding: EdgeInsets.zero,
+              ),
+            ),
+        ],
+      ),
+    );
 
+    switch (choice) {
+      case _StorageChoice.pick:
+        await _pickStorageFolder(ref);
+      case _StorageChoice.reset:
+        await _useDefaultStoragePath(ref);
+      case null:
+        break;
+    }
+  }
+
+  Future<void> _useDefaultStoragePath(WidgetRef ref) async {
+    try {
+      final Directory? directory = Platform.isAndroid
+          ? await getExternalStorageDirectory()
+          : await getApplicationDocumentsDirectory();
       if (directory == null) return;
 
-      // Keep generated files inside the app-specific directory. Android grants
-      // access to this location without broad storage permissions.
+      // The app-specific directory needs no extra permissions on Android.
       final defaultPath = '${directory.path}/Hiragana';
-
-      // For now, just use the default path
-      // In the future, you could show a folder picker dialog
       ref.read(settingsProvider.notifier).updateStoragePath(defaultPath);
-
-      if (!ref.context.mounted) return;
-      ScaffoldMessenger.of(ref.context).showSnackBar(
-        SnackBar(
-          content: Text('Storage location set to: $defaultPath'),
-          duration: const Duration(seconds: 2),
-        ),
-      );
+      _showSnack(ref, 'Storage location set to: $defaultPath');
     } catch (e) {
-      if (!ref.context.mounted) return;
-      ScaffoldMessenger.of(ref.context).showSnackBar(
-        SnackBar(
-          content: Text('Error setting storage path: $e'),
-          backgroundColor: AppColors.error,
-        ),
-      );
+      _showSnack(ref, 'Error setting storage path: $e', isError: true);
     }
+  }
+
+  Future<void> _pickStorageFolder(WidgetRef ref) async {
+    try {
+      // The path variant is what dart:io needs; the Uri variant is read-only
+      // through the system and unusable for our file writes.
+      // ignore: deprecated_member_use
+      final picked = await FilePicker.getDirectoryPath(
+        dialogTitle: 'Choose storage folder',
+      );
+      if (picked == null) return; // cancelled
+
+      var writable = await _isWritableDirectory(picked);
+
+      // Android 11+ only lets us write outside the app directory with the
+      // "All files access" permission, so ask for it when needed.
+      if (!writable && Platform.isAndroid) {
+        final status = await Permission.manageExternalStorage.request();
+        if (status.isGranted) {
+          writable = await _isWritableDirectory(picked);
+        }
+      }
+
+      if (!writable) {
+        _showSnack(
+          ref,
+          'Cannot write to this folder. Grant "All files access" to '
+          'Hiragana in system settings or choose another folder.',
+          isError: true,
+        );
+        return;
+      }
+
+      ref.read(settingsProvider.notifier).updateStoragePath(picked);
+      _showSnack(ref, 'Storage location set to: $picked');
+    } catch (e) {
+      _showSnack(ref, 'Error setting storage path: $e', isError: true);
+    }
+  }
+
+  /// Whether files can actually be created inside [path].
+  Future<bool> _isWritableDirectory(String path) async {
+    try {
+      final dir = Directory(path);
+      if (!await dir.exists()) await dir.create(recursive: true);
+      final probe = File('$path/.hiragana_write_test');
+      await probe.writeAsString('ok');
+      await probe.delete();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  void _showSnack(WidgetRef ref, String message, {bool isError = false}) {
+    if (!ref.context.mounted) return;
+    ScaffoldMessenger.of(ref.context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        duration: Duration(seconds: isError ? 4 : 2),
+        backgroundColor: isError ? AppColors.error : null,
+      ),
+    );
   }
 
   Widget _buildAutoSimplifyToggle(AppSettings settings, WidgetRef ref) {
