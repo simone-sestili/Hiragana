@@ -113,6 +113,21 @@ The canonical version is declared in `pubspec.yaml`:
 version: MAJOR.MINOR.PATCH+BUILD
 ```
 
-The GitHub release workflow removes the `+BUILD` suffix and creates a
-`vMAJOR.MINOR.PATCH` tag after CI succeeds on the default branch, provided that
-release does not already exist.
+The version is managed by the release workflow, so do not edit it by hand.
+After CI succeeds on the default branch, the workflow reads the
+[Conventional Commits](https://www.conventionalcommits.org) made since the
+latest `v*` tag and picks the next [semantic version](https://semver.org):
+
+| Commits since the last tag | Bump |
+| --- | --- |
+| `type!:` subject or a `BREAKING CHANGE:` footer | major |
+| `feat:` | minor |
+| `fix:`, `perf:`, `revert:` | patch |
+| only `build`, `chore`, `ci`, `docs`, `refactor`, `style`, `test` | no release |
+
+When a release is due, the workflow sets `version:` in `pubspec.yaml` (the
+`BUILD` number increases by one), builds the release APK, commits the bump as
+`chore(release): vX.Y.Z [skip ci]`, pushes the `vX.Y.Z` tag, and publishes a
+GitHub Release with the APK attached and notes grouped by commit type. The
+rules live in `.github/scripts/conventional-release.sh`. The release APK is
+signed with the debug key until a release signing config is added.

@@ -208,9 +208,15 @@ ratchetable as platform and UI seams become easier to isolate.
 
 ### Release model
 
-`pubspec.yaml` is the source of truth for the application version. After CI
-succeeds on the default branch, the release workflow creates the matching
-`vMAJOR.MINOR.PATCH` tag and GitHub Release if it does not already exist.
+`pubspec.yaml` holds the application version, and the release workflow
+maintains it. After CI succeeds on the default branch, the workflow derives the
+next [semantic version](https://semver.org) from the Conventional Commits made
+since the latest tag: `feat` bumps the minor version, `fix`, `perf` and
+`revert` bump the patch version, and a `!` or a `BREAKING CHANGE:` footer bumps
+the major version. Other types (`build`, `chore`, `ci`, `docs`, `refactor`,
+`style`, `test`) do not release. A release commits the bump, pushes the
+`vMAJOR.MINOR.PATCH` tag, and publishes a GitHub Release with the APK attached.
+See [Configuration](docs/08-configuration.md#5-app-version) for the details.
 
 ## Known trade-offs
 

@@ -1,5 +1,17 @@
 name: Release
 
+# Runs after CI succeeds on the default branch. The next semantic version is
+# derived from the Conventional Commits made since the latest `v*` tag:
+#
+#   BREAKING CHANGE / `type!:`  -> major
+#   feat                        -> minor
+#   fix, perf, revert           -> patch
+#   anything else               -> no release
+#
+# When a release is due, the workflow bumps `version:` in pubspec.yaml (and the
+# build number), builds the release APK, commits the bump, tags it, and
+# publishes a GitHub Release with the APK attached.
+
 on:
   workflow_run:
     workflows:
@@ -16,16 +28,20 @@ concurrency:
 
 jobs:
   release:
-    name: Tag version and create GitHub Release
+    name: Bump version, tag and publish release
     if: >-
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
       (github.event.workflow_run.head_branch == 'master' ||
        github.event.workflow_run.head_branch == 'main')
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     permissions:
       contents: write
+
+    env:
+      BRANCH: ${{ github.event.workflow_run.head_branch }}
+      VERIFIED_SHA: ${{ github.event.workflow_run.head_sha }}
 
     steps:
       - name: Check out the verified commit
@@ -34,41 +50,101 @@ jobs:
           ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 0
 
-      - name: Read and validate app version
-        id: version
+      - name: Skip if the branch has moved on
+        id: freshness
         shell: bash
         run: |
-          version="$(awk '/^version:/ { split($2, parts, "+"); print parts[1] }' pubspec.yaml)"
-          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
-            echo "Invalid semantic version in pubspec.yaml: $version" >&2
-            exit 1
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "tag=v$version" >> "$GITHUB_OUTPUT"
-
-      - name: Check whether the release already exists
-        id: existing
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.version.outputs.tag }}
-        shell: bash
-        run: |
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "exists=true" >> "$GITHUB_OUTPUT"
+          # A newer push gets its own CI run and release run, which will also
+          # cover the commits of this one, so there is nothing to do here.
+          remote_sha="$(git ls-remote origin "refs/heads/$BRANCH" | cut -f1)"
+          if [[ "$remote_sha" == "$VERIFIED_SHA" ]]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
           else
-            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::$BRANCH moved past $VERIFIED_SHA; a newer run will release."
+            echo "current=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Create tag and GitHub Release
-        if: steps.existing.outputs.exists == 'false'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.version.outputs.tag }}
-          VERIFIED_SHA: ${{ github.event.workflow_run.head_sha }}
+      - name: Compute the next version
+        id: version
+        if: steps.freshness.outputs.current == 'true'
         shell: bash
         run: |
-          gh release create "$TAG" \
+          current="$(awk '/^version:/ { print $2 }' pubspec.yaml)"
+          last_tag="$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null || true)"
+          if [[ -n "$last_tag" ]]; then
+            range="$last_tag..HEAD"
+          else
+            range="HEAD"
+          fi
+          echo "Current version: $current; inspecting $range"
+          bash .github/scripts/conventional-release.sh \
+            "$current" "$range" "$RUNNER_TEMP/release-notes.md" \
+            | tee -a "$GITHUB_OUTPUT"
+
+      - name: Report that nothing is releasable
+        if: steps.version.outputs.level == 'none'
+        run: echo "::notice::No feat, fix, perf, revert or breaking commits since the last tag; skipping release."
+
+      - name: Set the new version in pubspec.yaml
+        if: steps.version.outputs.level != '' && steps.version.outputs.level != 'none'
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          BUILD: ${{ steps.version.outputs.build }}
+        run: |
+          sed -i -E "s/^version: .*/version: ${VERSION}+${BUILD}/" pubspec.yaml
+          grep -n '^version:' pubspec.yaml
+
+      - name: Install Java
+        if: steps.version.outputs.level != '' && steps.version.outputs.level != 'none'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Flutter
+        if: steps.version.outputs.level != '' && steps.version.outputs.level != 'none'
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: 3.50.2
+          channel: stable
+          cache: true
+
+      - name: Build release APK
+        if: steps.version.outputs.level != '' && steps.version.outputs.level != 'none'
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          # Build before touching git, so a failed build leaves no tag or commit.
+          flutter pub get
+          flutter build apk --release --no-pub
+          cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/hiragana-v${VERSION}.apk"
+
+      - name: Commit the version bump and push the tag
+        if: steps.version.outputs.level != '' && steps.version.outputs.level != 'none'
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add pubspec.yaml
+          git commit -m "chore(release): ${TAG} [skip ci]"
+          git tag -a "$TAG" -m "Release ${TAG}"
+          git push --atomic origin "HEAD:refs/heads/${BRANCH}" "refs/tags/${TAG}"
+
+      - name: Create the GitHub Release
+        if: steps.version.outputs.level != '' && steps.version.outputs.level != 'none'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          gh release create "$TAG" "$RUNNER_TEMP/hiragana-v${VERSION}.apk" \
             --repo "$GITHUB_REPOSITORY" \
-            --target "$VERIFIED_SHA" \
+            --verify-tag \
             --title "$TAG" \
-            --generate-notes
+            --notes-file "$RUNNER_TEMP/release-notes.md"
