@@ -32,12 +32,12 @@ class StatisticsScreen extends ConsumerWidget {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(24, 16, 24, 140),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
         children: [
           // Overview section
           SectionTitle(title: 'Overview'),
           const SizedBox(height: 12),
-          _buildOverviewGrid(context, stats),
+          _buildOverviewGrid(stats),
 
           const SizedBox(height: 24),
 
@@ -64,52 +64,62 @@ class StatisticsScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildOverviewGrid(BuildContext context, stats) {
-    final double cardWidth =
-        (MediaQuery.of(context).size.width - 24 * 2 - 4) / 2;
-    return Wrap(
-      spacing: 4,
-      runSpacing: 4,
-      children: [
-        SizedBox(
-          width: cardWidth,
-          child: StatCard(
-            value: stats.formattedTotalTime,
-            label: 'Recording Time',
-            icon: Icons.timer_outlined,
-            iconColor: AppColors.primaryLight,
+  Widget _buildOverviewGrid(UsageStatistics stats) {
+    // StatCard has no outer margin: the grid insets itself like the theme's
+    // card margin so its edges line up with the full-width cards below.
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: StatCard(
+                  value: stats.formattedTotalTime,
+                  label: 'Recording Time',
+                  icon: Icons.timer_outlined,
+                  iconColor: AppColors.primaryLight,
+                ),
+              ),
+              const SizedBox(width: _gridGap),
+              Expanded(
+                child: StatCard(
+                  value: '${stats.totalSessions}',
+                  label: 'Sessions',
+                  icon: Icons.mic_rounded,
+                  iconColor: AppColors.info,
+                ),
+              ),
+            ],
           ),
-        ),
-        SizedBox(
-          width: cardWidth,
-          child: StatCard(
-            value: '${stats.totalSessions}',
-            label: 'Sessions',
-            icon: Icons.mic_rounded,
-            iconColor: AppColors.info,
+          const SizedBox(height: _gridGap),
+          Row(
+            children: [
+              Expanded(
+                child: StatCard(
+                  value: _formatNumber(stats.totalWords),
+                  label: 'Words',
+                  icon: Icons.text_fields,
+                  iconColor: AppColors.warning,
+                ),
+              ),
+              const SizedBox(width: _gridGap),
+              Expanded(
+                child: StatCard(
+                  value: _formatNumber(stats.totalOutputTokens),
+                  label: 'Output Tokens',
+                  icon: Icons.token_outlined,
+                  iconColor: AppColors.success,
+                ),
+              ),
+            ],
           ),
-        ),
-        SizedBox(
-          width: cardWidth,
-          child: StatCard(
-            value: _formatNumber(stats.totalWords),
-            label: 'Words',
-            icon: Icons.text_fields,
-            iconColor: AppColors.warning,
-          ),
-        ),
-        SizedBox(
-          width: cardWidth,
-          child: StatCard(
-            value: _formatNumber(stats.totalOutputTokens),
-            label: 'Output Tokens',
-            icon: Icons.token_outlined,
-            iconColor: AppColors.success,
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
+
+  static const double _gridGap = 12;
 
   Widget _buildTokenUsageCard(
     UsageStatistics stats,

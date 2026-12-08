@@ -25,6 +25,7 @@ class StatCard extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Card(
+      margin: EdgeInsets.zero,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -35,7 +36,7 @@ class StatCard extends StatelessWidget {
                 Icon(
                   icon,
                   color: iconColor ?? AppColors.primaryLight,
-                  size: 20,
+                  size: 28,
                 ),
                 const Spacer(),
                 if (subtitle != null)
