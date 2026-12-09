@@ -151,38 +151,52 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  // Duration display when recording
-                  AnimatedOpacity(
-                    opacity:
-                        recordingState.isRecording || recordingState.isPaused
-                        ? 1.0
-                        : 0.0,
-                    duration: const Duration(milliseconds: 200),
-                    child: Column(
+                  // Duration display when recording. It collapses in idle: the
+                  // invisible block would otherwise make the idle layout scroll.
+                  AnimatedCrossFade(
+                    crossFadeState: recordingState.isIdle
+                        ? CrossFadeState.showSecond
+                        : CrossFadeState.showFirst,
+                    duration: const Duration(milliseconds: 300),
+                    secondChild: const SizedBox(width: double.infinity),
+                    firstChild: Column(
                       children: [
-                        Text(
-                          recordingState.formattedDuration,
-                          style: AppTypography.displayMedium.copyWith(
-                            color: recordingState.isRecording
-                                ? AppColors.recordingActive
-                                : AppColors.warning,
-                            fontWeight: FontWeight.w300,
+                        AnimatedOpacity(
+                          opacity:
+                              recordingState.isRecording ||
+                                  recordingState.isPaused
+                              ? 1.0
+                              : 0.0,
+                          duration: const Duration(milliseconds: 200),
+                          child: Column(
+                            children: [
+                              Text(
+                                recordingState.formattedDuration,
+                                style: AppTypography.displayMedium.copyWith(
+                                  color: recordingState.isRecording
+                                      ? AppColors.recordingActive
+                                      : AppColors.warning,
+                                  fontWeight: FontWeight.w300,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                recordingState.isRecording
+                                    ? 'Recording'
+                                    : 'Paused',
+                                style: AppTypography.labelLarge.copyWith(
+                                  color: recordingState.isRecording
+                                      ? AppColors.recordingActive
+                                      : AppColors.warning,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(height: 8),
-                        Text(
-                          recordingState.isRecording ? 'Recording' : 'Paused',
-                          style: AppTypography.labelLarge.copyWith(
-                            color: recordingState.isRecording
-                                ? AppColors.recordingActive
-                                : AppColors.warning,
-                          ),
-                        ),
+                        const SizedBox(height: 40),
                       ],
                     ),
                   ),
-
-                  const SizedBox(height: 40),
 
                   // Waveform visualization
                   if (recordingState.isRecording)
@@ -209,32 +223,45 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                         _handleRecordingLongPress(recordingState),
                   ),
 
-                  const SizedBox(height: 40),
-
-                  // Secondary actions - only show when paused
-                  AnimatedSwitcher(
+                  // Secondary actions - only show when paused; collapsed in idle
+                  AnimatedCrossFade(
+                    crossFadeState: recordingState.isIdle
+                        ? CrossFadeState.showSecond
+                        : CrossFadeState.showFirst,
                     duration: const Duration(milliseconds: 300),
-                    transitionBuilder: (child, animation) {
-                      return FadeTransition(
-                        opacity: animation,
-                        child: SlideTransition(
-                          position:
-                              Tween<Offset>(
-                                begin: const Offset(0, 0.3),
-                                end: Offset.zero,
-                              ).animate(
-                                CurvedAnimation(
-                                  parent: animation,
-                                  curve: Curves.easeOut,
-                                ),
+                    secondChild: const SizedBox(width: double.infinity),
+                    firstChild: Column(
+                      children: [
+                        const SizedBox(height: 40),
+                        AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 300),
+                          transitionBuilder: (child, animation) {
+                            return FadeTransition(
+                              opacity: animation,
+                              child: SlideTransition(
+                                position:
+                                    Tween<Offset>(
+                                      begin: const Offset(0, 0.3),
+                                      end: Offset.zero,
+                                    ).animate(
+                                      CurvedAnimation(
+                                        parent: animation,
+                                        curve: Curves.easeOut,
+                                      ),
+                                    ),
+                                child: child,
                               ),
-                          child: child,
+                            );
+                          },
+                          child: recordingState.isPaused
+                              ? _buildPausedActions(recordingState)
+                              : const SizedBox(
+                                  height: 80,
+                                  key: ValueKey('empty'),
+                                ),
                         ),
-                      );
-                    },
-                    child: recordingState.isPaused
-                        ? _buildPausedActions(recordingState)
-                        : const SizedBox(height: 80, key: ValueKey('empty')),
+                      ],
+                    ),
                   ),
                 ],
               ),
