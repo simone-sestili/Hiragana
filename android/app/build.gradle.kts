@@ -19,7 +19,8 @@ if (hasReleaseKeystore) {
 
 android {
     namespace = "com.simos.hiragana"
-    compileSdk = flutter.compileSdkVersion
+    // permission_handler_android 14.2 needs API 37; Flutter 3.50.2 defaults to 36.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
